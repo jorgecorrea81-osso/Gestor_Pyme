@@ -36,8 +36,10 @@
 	},
 	"dependencies": {
 		"@prisma/client": "6.19.3",
+		"chart.js": "^4.6.1",
 		"prisma": "6.19.3",
 		"resend": "^6.34.1",
+		"svelte-chartjs": "^4.0.1",
 		"svelte-clerk": "^1.2.0",
 		"zod": "^3.25.76"
 	}
