@@ -1,7 +1,8 @@
 <script>
+import { PUBLIC_CLERK_PUBLISHABLE_KEY } from '$env/static/public';
 	import { SignIn } from 'svelte-clerk';
 
-	const publishableKey = import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
+	const publishableKey = PUBLIC_CLERK_PUBLISHABLE_KEY;
 </script>
 
 <svelte:head>

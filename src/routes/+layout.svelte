@@ -1,4 +1,5 @@
 <script>
+    import { PUBLIC_CLERK_PUBLISHABLE_KEY } from '$env/static/public';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { page } from '$app/state';
@@ -23,7 +24,7 @@
 			'Usuario'
 	);
 
-	const publishableKey = import.meta.env.PUBLIC_CLERK_PUBLISHABLE_KEY;
+	const publishableKey = PUBLIC_CLERK_PUBLISHABLE_KEY;
 </script>
 
 <svelte:head>
@@ -93,4 +94,4 @@
 	</ClerkProvider>
 {:else}
 	{@render app()}
-{/if}
+{/if} 
