@@ -1,5 +1,5 @@
 <script>
-    import { PUBLIC_CLERK_PUBLISHABLE_KEY } from '$env/static/public';
+    import { PUBLIC_CLERK_PUBLISHABLE_KEY } from '$app/env/public';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { page } from '$app/state';
