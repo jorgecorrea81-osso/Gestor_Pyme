@@ -101,7 +101,14 @@
 					{:else}
 						{#each data.cotizaciones as cotizacion (cotizacion.id)}
 							<tr class="border-t border-slate-100">
-								<td class="px-4 py-3 font-medium">{cotizacion.numero}</td>
+								<td class="px-4 py-3 font-medium">
+									<a
+										class="text-indigo-700 hover:underline"
+										href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}
+									>
+										{cotizacion.numero}
+									</a>
+								</td>
 								<td class="px-4 py-3">{etiquetaEstado(cotizacion.estado)}</td>
 								<td class="px-4 py-3 whitespace-nowrap">{formatearFecha(cotizacion.fecha)}</td>
 								<td class="px-4 py-3 whitespace-nowrap">{formatearFecha(cotizacion.vencimiento)}</td>
