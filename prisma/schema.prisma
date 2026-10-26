@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Cliente {
+  id            String       @id @default(cuid())
+  nombre        String
+  empresa       String?
+  rfc           String?      @unique
+  correo        String
+  telefono      String?
+  direccion     String?
+  notas         String?
+  activo        Boolean      @default(true)
+  creadoEn      DateTime     @default(now())
+  actualizadoEn DateTime     @updatedAt
+  cotizaciones  Cotizacion[]
+}
+
+model Cotizacion {
+  id            String         @id @default(cuid())
+  numero        String         @unique
+  clienteId     String
+  cliente       Cliente        @relation(fields: [clienteId], references: [id])
+  estado        EstadoCot      @default(BORRADOR)
+  fecha         DateTime       @default(now())
+  vencimiento   DateTime?
+  subtotal      Decimal        @db.Decimal(12, 2)
+  iva           Decimal        @db.Decimal(12, 2)
+  total         Decimal        @db.Decimal(12, 2)
+  notas         String?
+  conceptos     Concepto[]
+  pagos         Pago[]
+  historial     HistorialCot[]
+  creadoEn      DateTime       @default(now())
+  actualizadoEn DateTime       @updatedAt
+}
+
+model Concepto {
+  id             String     @id @default(cuid())
+  cotizacionId   String
+  cotizacion     Cotizacion @relation(fields: [cotizacionId], references: [id], onDelete: Cascade)
+  descripcion    String
+  cantidad       Decimal    @db.Decimal(10, 2)
+  precioUnitario Decimal    @db.Decimal(12, 2)
+  subtotal       Decimal    @db.Decimal(12, 2)
+}
+
+model Pago {
+  id           String     @id @default(cuid())
+  cotizacionId String
+  cotizacion   Cotizacion @relation(fields: [cotizacionId], references: [id])
+  monto        Decimal    @db.Decimal(12, 2)
+  fecha        DateTime
+  metodo       MetodoPago
+  referencia   String?
+  creadoEn     DateTime   @default(now())
+}
+
+model HistorialCot {
+  id             String     @id @default(cuid())
+  cotizacionId   String
+  cotizacion     Cotizacion @relation(fields: [cotizacionId], references: [id])
+  estadoAnterior EstadoCot?
+  estadoNuevo    EstadoCot
+  nota           String?
+  creadoEn       DateTime   @default(now())
+}
+
+enum EstadoCot {
+  BORRADOR
+  ENVIADA
+  APROBADA
+  RECHAZADA
+  FACTURADA
+  PAGADA
+}
+
+enum MetodoPago {
+  TRANSFERENCIA
+  EFECTIVO
+  CHEQUE
+  TARJETA
+}
