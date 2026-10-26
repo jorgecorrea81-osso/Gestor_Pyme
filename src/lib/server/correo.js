@@ -75,3 +75,53 @@ export async function enviarCotizacion(datos) {
 		return { ok: false, error: mensaje };
 	}
 }
+
+/**
+ * @param {{
+ *   cliente: { nombre: string, correo: string },
+ *   cotizacion: { numero: string, total: number },
+ *   pagado: number,
+ *   pendiente: number,
+ *   dias: number
+ * }} datos
+ */
+export async function enviarRecordatorio(datos) {
+	if (!fromEmail) return { ok: false, error: 'Falta FROM_EMAIL' };
+	if (!datos.cliente.correo) return { ok: false, error: 'El cliente no tiene correo' };
+
+	const html = `<!DOCTYPE html>
+<html lang="es">
+<body style="font-family:Arial,sans-serif;background:#f8fafc;margin:0;padding:24px;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;">
+    <div style="background:#b45309;padding:24px 32px;">
+      <h1 style="color:#ffffff;margin:0;font-size:22px;">Recordatorio de pago</h1>
+    </div>
+    <div style="padding:32px;color:#334155;font-size:15px;">
+      <p>Estimado/a <strong>${escapar(datos.cliente.nombre)}</strong>,</p>
+      <p>Le recordamos que la cotización <strong>${escapar(datos.cotizacion.numero)}</strong> tiene un saldo pendiente.</p>
+      <p style="margin:20px 0;padding:16px;background:#fffbeb;border-radius:8px;">
+        Total: ${escapar(formatearDinero(datos.cotizacion.total))}<br>
+        Pagado: ${escapar(formatearDinero(datos.pagado))}<br>
+        <strong>Pendiente: ${escapar(formatearDinero(datos.pendiente))}</strong><br>
+        Días transcurridos: ${escapar(datos.dias)}
+      </p>
+      <p>Quedamos atentos para recibir su pago.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+	try {
+		const { data, error } = await resend.emails.send({
+			from: fromEmail,
+			to: [datos.cliente.correo],
+			subject: `Recordatorio de pago ${datos.cotizacion.numero}`,
+			html
+		});
+		if (error) return { ok: false, error: error.message };
+		return { ok: true, id: data?.id ?? '' };
+	} catch (error) {
+		const mensaje = error instanceof Error ? error.message : 'No se pudo enviar el recordatorio';
+		return { ok: false, error: mensaje };
+	}
+}

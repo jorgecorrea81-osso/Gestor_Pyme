@@ -14,7 +14,22 @@
 	let { data, form } = $props();
 
 	let showPago = $state(false);
+	let confirmDelete = $state(false);
+	let pagoId = $state('');
 	let enviandoPago = $state(false);
+
+	/** @param {number} pendiente @param {number} total */
+	function clasePendiente(pendiente, total) {
+		if (pendiente <= 0) return 'text-green-700';
+		if (pendiente < total) return 'text-yellow-700';
+		return 'text-red-700';
+	}
+
+	/** @param {string} id */
+	function pedirEliminar(id) {
+		pagoId = id;
+		confirmDelete = true;
+	}
 
 	const cotizacion = $derived(data.cotizacion);
 	const avisoUrl = $derived(page.url.searchParams.get('aviso'));
@@ -28,6 +43,7 @@
 
 	$effect(() => {
 		if (form?.accion === 'registrarPago' && form?.error) showPago = true;
+		if (form?.accion === 'eliminarPago' && form?.error) confirmDelete = true;
 	});
 </script>
 
@@ -78,7 +94,12 @@
 	{/if}
 	{#if form?.success}
 		<p class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-			{form.aviso ?? (form.accion === 'registrarPago' ? 'Pago registrado.' : 'Estado actualizado.')}
+			{form.aviso ??
+				(form.accion === 'registrarPago'
+					? `Pago registrado. Saldo pendiente: ${formatearDinero(form.saldoPendiente)}`
+					: form.accion === 'eliminarPago'
+						? `Pago eliminado. Saldo pendiente: ${formatearDinero(form.saldoPendiente)}`
+						: 'Estado actualizado.')}
 		</p>
 	{/if}
 	{#if avisoUrl === 'correo'}
@@ -162,12 +183,17 @@
 						<th class="px-4 py-3 font-medium">Monto</th>
 						<th class="px-4 py-3 font-medium">Método</th>
 						<th class="px-4 py-3 font-medium">Referencia</th>
+						{#if cotizacion.estado !== 'PAGADA'}
+							<th class="px-4 py-3 font-medium"></th>
+						{/if}
 					</tr>
 				</thead>
 				<tbody>
 					{#if data.pagos.length === 0}
 						<tr>
-							<td class="px-4 py-8 text-slate-500" colspan="4">No hay pagos registrados.</td>
+							<td class="px-4 py-8 text-slate-500" colspan={cotizacion.estado === 'PAGADA' ? 4 : 5}>
+								No hay pagos registrados.
+							</td>
 						</tr>
 					{:else}
 						{#each data.pagos as pago (pago.id)}
@@ -176,6 +202,17 @@
 								<td class="px-4 py-3">{formatearDinero(pago.monto)}</td>
 								<td class="px-4 py-3">{etiquetaMetodo(pago.metodo)}</td>
 								<td class="px-4 py-3">{pago.referencia || '—'}</td>
+								{#if cotizacion.estado !== 'PAGADA'}
+									<td class="px-4 py-3">
+										<button
+											type="button"
+											class="text-sm font-medium text-red-700 hover:underline"
+											onclick={() => pedirEliminar(pago.id)}
+										>
+											Eliminar
+										</button>
+									</td>
+								{/if}
 							</tr>
 						{/each}
 					{/if}
@@ -183,10 +220,11 @@
 			</table>
 		</div>
 		<div class="flex flex-wrap gap-6 border-t border-slate-200 px-5 py-4 text-sm">
+			<p>Total: <span class="font-semibold">{formatearDinero(cotizacion.total)}</span></p>
 			<p>Pagado: <span class="font-semibold">{formatearDinero(data.resumen.pagado)}</span></p>
 			<p>
 				Pendiente:
-				<span class="font-semibold {data.resumen.pendiente > 0 ? 'text-amber-700' : 'text-emerald-700'}">
+				<span class="font-semibold {clasePendiente(data.resumen.pendiente, cotizacion.total)}">
 					{formatearDinero(data.resumen.pendiente)}
 				</span>
 			</p>
@@ -244,8 +282,18 @@
 				}}
 			>
 				<label class="grid gap-1 text-sm font-medium" for="pago-monto">
-					Monto
-					<input id="pago-monto" name="monto" type="number" min="0.01" step="0.01" required class="rounded-md border border-slate-300 px-3 py-2 font-normal" />
+					Monto (MXN)
+					<input
+						id="pago-monto"
+						name="monto"
+						type="number"
+						min="0.01"
+						step="0.01"
+						inputmode="decimal"
+						placeholder="0.00"
+						required
+						class="rounded-md border border-slate-300 px-3 py-2 font-normal"
+					/>
 				</label>
 				<label class="grid gap-1 text-sm font-medium" for="pago-fecha">
 					Fecha
@@ -269,6 +317,53 @@
 					disabled={enviandoPago}
 				>
 					{enviandoPago ? 'Guardando…' : 'Guardar pago'}
+				</button>
+			</form>
+		</div>
+	</div>
+{/if}
+
+{#if confirmDelete}
+	<div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center">
+		<button
+			type="button"
+			class="absolute inset-0 cursor-default"
+			aria-label="Cerrar"
+			onclick={() => (confirmDelete = false)}
+		></button>
+		<div class="relative z-10 w-full max-w-md rounded-xl bg-white p-5 shadow-xl" role="dialog" aria-modal="true">
+			<h2 class="text-lg font-semibold">Eliminar pago</h2>
+			<p class="mt-2 text-sm text-slate-600">Esta acción quita el pago y recalcula el saldo pendiente.</p>
+			{#if form?.accion === 'eliminarPago' && form?.error}
+				<p class="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{form.error}</p>
+			{/if}
+			<form
+				method="POST"
+				action="?/eliminarPago"
+				class="mt-4 flex justify-end gap-2"
+				use:enhance={() => {
+					enviandoPago = true;
+					return async ({ result, update }) => {
+						await update();
+						enviandoPago = false;
+						if (result.type === 'success') confirmDelete = false;
+					};
+				}}
+			>
+				<input type="hidden" name="pagoId" value={pagoId} />
+				<button
+					type="button"
+					class="rounded-md border border-slate-300 px-4 py-2 text-sm"
+					onclick={() => (confirmDelete = false)}
+				>
+					Cancelar
+				</button>
+				<button
+					type="submit"
+					class="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-600 disabled:opacity-60"
+					disabled={enviandoPago}
+				>
+					{enviandoPago ? 'Eliminando…' : 'Eliminar pago'}
 				</button>
 			</form>
 		</div>

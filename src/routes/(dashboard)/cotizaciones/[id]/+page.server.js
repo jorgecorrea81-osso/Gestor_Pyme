@@ -193,5 +193,36 @@ export const actions = {
 		});
 
 		return { success: true, accion: 'registrarPago', saldoPendiente };
+	},
+
+	eliminarPago: async ({ request, params }) => {
+		const pagoId = String((await request.formData()).get('pagoId') ?? '');
+		if (!pagoId) return fail(400, { accion: 'eliminarPago', error: 'Falta el pago a eliminar' });
+
+		const actual = await prisma.cotizacion.findUnique({ where: { id: params.id } });
+		if (!actual) error(404, 'Cotización no encontrada');
+		if (actual.estado === 'PAGADA') {
+			return fail(400, {
+				accion: 'eliminarPago',
+				error: 'No se puede eliminar un pago de una cotización pagada'
+			});
+		}
+
+		const pago = await prisma.pago.findFirst({
+			where: { id: pagoId, cotizacionId: actual.id }
+		});
+		if (!pago) return fail(400, { accion: 'eliminarPago', error: 'El pago no pertenece a esta cotización' });
+
+		const saldoPendiente = await prisma.$transaction(async (tx) => {
+			await tx.pago.delete({ where: { id: pago.id } });
+			const suma = await tx.pago.aggregate({
+				where: { cotizacionId: actual.id },
+				_sum: { monto: true }
+			});
+			const pagado = redondear(Number(suma._sum.monto ?? 0));
+			return redondear(Math.max(0, redondear(Number(actual.total)) - pagado));
+		});
+
+		return { success: true, accion: 'eliminarPago', saldoPendiente };
 	}
 };
