@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { Prisma } from '@prisma/client';
-import { enviarCotizacion } from '#lib/server/correo';
+import { sendEmail } from '#lib/email';
+import { templateCotizacionEnviada } from '#lib/emailTemplates';
 import {
 	conceptosPersistidos,
 	erroresZod,
@@ -49,7 +50,7 @@ export const actions = {
 		const { filas, subtotal, iva, total } = conceptosPersistidos(parsed.data.conceptos);
 		const year = Number(parsed.data.fecha.slice(0, 4));
 
-		/** @type {{ id: string, numero: string }} */
+		/** @type {{ id: string, numero: string, vencimiento: Date | null, notas: string | null }} */
 		let creada;
 		try {
 			creada = await prisma.$transaction(async (tx) => {
@@ -69,13 +70,15 @@ export const actions = {
 				await tx.concepto.createMany({
 					data: filas.map((fila) => ({ ...fila, cotizacionId: cotizacion.id }))
 				});
-				await tx.historialCot.create({
-					data: {
-						cotizacionId: cotizacion.id,
-						estadoNuevo: estado,
-						nota: estado === 'ENVIADA' ? 'Creada y enviada al cliente' : 'Creada como borrador'
-					}
-				});
+				if (estado !== 'ENVIADA') {
+					await tx.historialCot.create({
+						data: {
+							cotizacionId: cotizacion.id,
+							estadoNuevo: estado,
+							nota: 'Creada como borrador'
+						}
+					});
+				}
 				return cotizacion;
 			});
 		} catch (error) {
@@ -89,14 +92,31 @@ export const actions = {
 		}
 
 		if (estado === 'ENVIADA') {
-			const envio = await enviarCotizacion({
+			const html = templateCotizacionEnviada({
 				cliente,
-				cotizacion: { numero: creada.numero, subtotal, iva, total },
+				cotizacion: {
+					numero: creada.numero,
+					subtotal,
+					iva,
+					total,
+					vencimiento: creada.vencimiento,
+					notas: creada.notas
+				},
 				conceptos: filas
 			});
-			if (!envio.ok) {
-				redirect(303, `/cotizaciones/${creada.id}?aviso=correo`);
-			}
+			const { ok, error: errorCorreo } = await sendEmail({
+				to: cliente.correo,
+				subject: `Cotización ${creada.numero} — ${total} MXN`,
+				html
+			});
+			await prisma.historialCot.create({
+				data: {
+					cotizacionId: creada.id,
+					estadoNuevo: 'ENVIADA',
+					nota: ok ? `Correo enviado a ${cliente.correo}` : `Error al enviar correo: ${errorCorreo}`
+				}
+			});
+			if (!ok) redirect(303, `/cotizaciones/${creada.id}?aviso=correo`);
 		}
 
 		redirect(303, `/cotizaciones/${creada.id}`);

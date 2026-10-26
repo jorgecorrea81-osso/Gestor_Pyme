@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { TRANSICIONES, redondear } from '#lib/cotizacion';
-import { enviarCotizacion } from '#lib/server/correo';
+import { sendEmail } from '#lib/email';
+import { templateCotizacionEnviada } from '#lib/emailTemplates';
 import { estadoSchema, fechaPrisma, pagoSchema } from '#lib/server/cotizacion';
 import { prisma } from '#lib/server/prisma';
 
@@ -92,6 +93,52 @@ export const actions = {
 			return fail(400, { error: `No se puede pasar de ${actual.estado} a ${destino.data}.` });
 		}
 
+		if (destino.data === 'ENVIADA') {
+			await prisma.cotizacion.update({
+				where: { id: actual.id },
+				data: { estado: 'ENVIADA' }
+			});
+
+			const html = templateCotizacionEnviada({
+				cliente: actual.cliente,
+				cotizacion: {
+					numero: actual.numero,
+					subtotal: Number(actual.subtotal),
+					iva: Number(actual.iva),
+					total: Number(actual.total),
+					vencimiento: actual.vencimiento,
+					notas: actual.notas
+				},
+				conceptos: actual.conceptos.map((concepto) => ({
+					descripcion: concepto.descripcion,
+					cantidad: Number(concepto.cantidad),
+					precioUnitario: Number(concepto.precioUnitario),
+					subtotal: Number(concepto.subtotal)
+				}))
+			});
+			const { ok, error: errorCorreo } = await sendEmail({
+				to: actual.cliente.correo,
+				subject: `Cotización ${actual.numero} — ${Number(actual.total)} MXN`,
+				html
+			});
+
+			await prisma.historialCot.create({
+				data: {
+					cotizacionId: actual.id,
+					estadoAnterior: actual.estado,
+					estadoNuevo: 'ENVIADA',
+					nota: ok
+						? `Correo enviado a ${actual.cliente.correo}`
+						: `Error al enviar correo: ${errorCorreo}`
+				}
+			});
+
+			if (!ok) {
+				return { success: true, aviso: 'El estado cambió, pero el correo no se envió.' };
+			}
+			return { success: true };
+		}
+
 		await prisma.$transaction([
 			prisma.cotizacion.update({
 				where: { id: actual.id },
@@ -101,32 +148,10 @@ export const actions = {
 				data: {
 					cotizacionId: actual.id,
 					estadoAnterior: actual.estado,
-					estadoNuevo: destino.data,
-					nota: destino.data === 'ENVIADA' ? 'Enviada al cliente' : null
+					estadoNuevo: destino.data
 				}
 			})
 		]);
-
-		if (destino.data === 'ENVIADA') {
-			const envio = await enviarCotizacion({
-				cliente: actual.cliente,
-				cotizacion: {
-					numero: actual.numero,
-					subtotal: Number(actual.subtotal),
-					iva: Number(actual.iva),
-					total: Number(actual.total)
-				},
-				conceptos: actual.conceptos.map((concepto) => ({
-					descripcion: concepto.descripcion,
-					cantidad: Number(concepto.cantidad),
-					precioUnitario: Number(concepto.precioUnitario),
-					subtotal: Number(concepto.subtotal)
-				}))
-			});
-			if (!envio.ok) {
-				return { success: true, aviso: 'El estado cambió, pero el correo no se envió.' };
-			}
-		}
 
 		return { success: true };
 	},

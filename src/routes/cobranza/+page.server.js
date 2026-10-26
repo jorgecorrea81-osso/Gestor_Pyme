@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { redondear } from '#lib/cotizacion';
-import { enviarRecordatorio } from '#lib/server/correo';
+import { sendEmail } from '#lib/email';
+import { templateRecordatorioPago } from '#lib/emailTemplates';
 import { prisma } from '#lib/server/prisma';
 
 /** @param {Date} fecha */
@@ -64,12 +65,15 @@ export const actions = {
 		const pendiente = redondear(total - pagado);
 		if (pendiente <= 0) return fail(400, { error: 'Esta cotización no tiene saldo pendiente' });
 
-		const envio = await enviarRecordatorio({
+		const html = templateRecordatorioPago({
 			cliente: cotizacion.cliente,
-			cotizacion: { numero: cotizacion.numero, total },
-			pagado,
-			pendiente,
-			dias: diasTranscurridos(cotizacion.fecha)
+			cotizacion,
+			saldoPendiente: pendiente
+		});
+		const envio = await sendEmail({
+			to: cotizacion.cliente.correo,
+			subject: `Recordatorio de pago ${cotizacion.numero}`,
+			html
 		});
 		if (!envio.ok) return fail(400, { error: 'No se pudo enviar el recordatorio' });
 
