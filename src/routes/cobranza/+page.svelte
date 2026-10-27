@@ -12,68 +12,61 @@
 	<title>Cobranza · GestorPyme</title>
 </svelte:head>
 
-<div class="mx-auto flex max-w-6xl flex-col gap-4">
+<div class="page">
 	<div>
-		<h1 class="text-2xl font-semibold">Cobranza</h1>
-		<p class="mt-1 text-lg font-medium text-slate-800">
-			Cartera pendiente total: {formatearDinero(data.carteraTotal)} MXN
+		<h1 class="page-title">Cobranza</h1>
+		<p class="page-lead">
+			Cartera pendiente total:
+			<span class="amount">{formatearDinero(data.carteraTotal)} MXN</span>
 		</p>
 	</div>
 
 	{#if form?.error}
-		<p class="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{form.error}</p>
+		<p class="notice notice-error">{form.error}</p>
 	{/if}
 	{#if form?.success}
-		<p class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-			Recordatorio enviado para {form.numero}.
-		</p>
+		<p class="notice notice-ok">Recordatorio enviado para {form.numero}.</p>
 	{/if}
 
-	<div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-		<table class="min-w-full text-left text-sm">
-			<thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+	<div class="card table-wrap">
+		<table class="data">
+			<thead>
 				<tr>
-					<th class="px-4 py-3 font-medium">Cliente</th>
-					<th class="px-4 py-3 font-medium">Número</th>
-					<th class="px-4 py-3 font-medium">Fecha</th>
-					<th class="px-4 py-3 font-medium">Total</th>
-					<th class="px-4 py-3 font-medium">Pagado</th>
-					<th class="px-4 py-3 font-medium">Pendiente</th>
-					<th class="px-4 py-3 font-medium">Días</th>
-					<th class="px-4 py-3 font-medium"></th>
+					<th>Cliente</th>
+					<th>Número</th>
+					<th>Fecha</th>
+					<th>Total</th>
+					<th>Pagado</th>
+					<th>Pendiente</th>
+					<th>Días</th>
+					<th></th>
 				</tr>
 			</thead>
 			<tbody>
 				{#if data.cartera.length === 0}
 					<tr>
-						<td class="px-4 py-8 text-slate-500" colspan="8">No hay saldos pendientes.</td>
+						<td class="empty" colspan="8">No hay saldos pendientes.</td>
 					</tr>
 				{:else}
 					{#each data.cartera as cotizacion (cotizacion.id)}
-						<tr
-							class="border-t border-slate-100 {cotizacion.dias > 30
-								? 'bg-red-50'
-								: cotizacion.dias > 15
-									? 'bg-yellow-50'
-									: ''}"
-						>
-							<td class="px-4 py-3">
+						<tr class={cotizacion.dias > 30 ? 'row-vencida' : cotizacion.dias > 15 ? 'row-alerta' : ''}>
+							<td>
 								<div>{cotizacion.cliente.nombre}</div>
 								{#if cotizacion.cliente.empresa}
-									<div class="text-xs text-slate-500">{cotizacion.cliente.empresa}</div>
+									<div class="muted">{cotizacion.cliente.empresa}</div>
 								{/if}
 							</td>
-							<td class="px-4 py-3 font-medium">
-								<a class="text-indigo-700 hover:underline" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
+							<td>
+								<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
 									{cotizacion.numero}
 								</a>
 							</td>
-							<td class="px-4 py-3 whitespace-nowrap">{formatearFecha(cotizacion.fecha)}</td>
-							<td class="px-4 py-3 whitespace-nowrap">{formatearDinero(cotizacion.total)}</td>
-							<td class="px-4 py-3 whitespace-nowrap">{formatearDinero(cotizacion.pagado)}</td>
-							<td class="px-4 py-3 font-medium whitespace-nowrap">{formatearDinero(cotizacion.saldoPendiente)}</td>
-							<td class="px-4 py-3">{cotizacion.dias}</td>
-							<td class="px-4 py-3">
+							<td>{formatearFecha(cotizacion.fecha)}</td>
+							<td>{formatearDinero(cotizacion.total)}</td>
+							<td>{formatearDinero(cotizacion.pagado)}</td>
+							<td>{formatearDinero(cotizacion.saldoPendiente)}</td>
+							<td>{cotizacion.dias}</td>
+							<td>
 								<form
 									method="POST"
 									action="?/enviarRecordatorio"
@@ -86,11 +79,7 @@
 									}}
 								>
 									<input type="hidden" name="id" value={cotizacion.id} />
-									<button
-										type="submit"
-										class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-60"
-										disabled={enviandoId === cotizacion.id}
-									>
+									<button type="submit" class="btn btn-ghost btn-small" disabled={enviandoId === cotizacion.id}>
 										{enviandoId === cotizacion.id ? 'Enviando…' : 'Enviar recordatorio'}
 									</button>
 								</form>

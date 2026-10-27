@@ -31,42 +31,29 @@
 	<title>Cotizaciones · GestorPyme</title>
 </svelte:head>
 
-<div class="mx-auto flex max-w-6xl flex-col gap-4">
-	<div class="flex flex-wrap items-end justify-between gap-3">
+<div class="page">
+	<div class="page-head">
 		<div>
-			<h1 class="text-2xl font-semibold">Cotizaciones</h1>
-			<p class="mt-1 text-sm text-slate-600">Presupuestos del despacho y su estado.</p>
+			<h1 class="page-title">Cotizaciones</h1>
+			<p class="page-lead">Presupuestos del despacho y su estado.</p>
 		</div>
-		<a
-			href={resolve('/cotizaciones/nueva')}
-			class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-		>
-			Nueva cotización
-		</a>
+		<a href={resolve('/cotizaciones/nueva')} class="btn btn-primary">Nueva cotización</a>
 	</div>
 
-	<div class="rounded-xl border border-slate-200 bg-white shadow-sm">
-		<div class="grid gap-3 border-b border-slate-200 px-4 py-3 sm:grid-cols-2">
-			<label class="grid gap-1 text-sm font-medium text-slate-700" for="filtro-estado">
+	<div class="card">
+		<div class="filters filters-2">
+			<label class="label" for="filtro-estado">
 				Estado
-				<select
-					id="filtro-estado"
-					class="rounded-md border border-slate-300 px-3 py-2 font-normal"
-					bind:value={filtroEstado}
-				>
+				<select id="filtro-estado" class="control" bind:value={filtroEstado}>
 					<option value="">Todos</option>
 					{#each estados as estado (estado)}
 						<option value={estado}>{etiquetaEstado(estado)}</option>
 					{/each}
 				</select>
 			</label>
-			<label class="grid gap-1 text-sm font-medium text-slate-700" for="filtro-cliente">
+			<label class="label" for="filtro-cliente">
 				Cliente
-				<select
-					id="filtro-cliente"
-					class="rounded-md border border-slate-300 px-3 py-2 font-normal"
-					bind:value={filtroCliente}
-				>
+				<select id="filtro-cliente" class="control" bind:value={filtroCliente}>
 					<option value="">Todos</option>
 					{#each clientes as cliente (cliente.id)}
 						<option value={cliente.id}>
@@ -77,22 +64,22 @@
 			</label>
 		</div>
 
-		<div class="overflow-x-auto">
-			<table class="min-w-full text-left text-sm">
-				<thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+		<div class="table-wrap">
+			<table class="data">
+				<thead>
 					<tr>
-						<th class="px-4 py-3 font-medium">Número</th>
-						<th class="px-4 py-3 font-medium">Cliente</th>
-						<th class="px-4 py-3 font-medium">Fecha</th>
-						<th class="px-4 py-3 font-medium">Vencimiento</th>
-						<th class="px-4 py-3 font-medium">Total</th>
-						<th class="px-4 py-3 font-medium">Estado</th>
+						<th>Número</th>
+						<th>Cliente</th>
+						<th>Fecha</th>
+						<th>Vencimiento</th>
+						<th>Total</th>
+						<th>Estado</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#if filtradas.length === 0}
 						<tr>
-							<td class="px-4 py-8 text-slate-500" colspan="6">
+							<td class="empty" colspan="6">
 								{data.cotizaciones.length === 0
 									? 'Todavía no hay cotizaciones.'
 									: 'Ninguna cotización coincide con los filtros.'}
@@ -100,28 +87,23 @@
 						</tr>
 					{:else}
 						{#each filtradas as cotizacion (cotizacion.id)}
-							<tr class="border-t border-slate-100">
-								<td class="px-4 py-3 font-medium">
-									<a
-										class="text-indigo-700 hover:underline"
-										href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}
-									>
+							<tr>
+								<td>
+									<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
 										{cotizacion.numero}
 									</a>
 								</td>
-								<td class="px-4 py-3">
+								<td>
 									<div>{cotizacion.cliente.nombre}</div>
 									{#if cotizacion.cliente.empresa}
-										<div class="text-xs text-slate-500">{cotizacion.cliente.empresa}</div>
+										<div class="muted">{cotizacion.cliente.empresa}</div>
 									{/if}
 								</td>
-								<td class="px-4 py-3 whitespace-nowrap">{formatearFecha(cotizacion.fecha)}</td>
-								<td class="px-4 py-3 whitespace-nowrap">{formatearFecha(cotizacion.vencimiento)}</td>
-								<td class="px-4 py-3 whitespace-nowrap">{formatearDinero(cotizacion.total)}</td>
-								<td class="px-4 py-3">
-									<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {claseEstado(cotizacion.estado)}">
-										{etiquetaEstado(cotizacion.estado)}
-									</span>
+								<td>{formatearFecha(cotizacion.fecha)}</td>
+								<td>{formatearFecha(cotizacion.vencimiento)}</td>
+								<td>{formatearDinero(cotizacion.total)}</td>
+								<td>
+									<span class={claseEstado(cotizacion.estado)}>{etiquetaEstado(cotizacion.estado)}</span>
 								</td>
 							</tr>
 						{/each}

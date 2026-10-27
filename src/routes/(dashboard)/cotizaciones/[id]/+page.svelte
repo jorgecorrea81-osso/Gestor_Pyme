@@ -20,9 +20,9 @@
 
 	/** @param {number} pendiente @param {number} total */
 	function clasePendiente(pendiente, total) {
-		if (pendiente <= 0) return 'text-green-700';
-		if (pendiente < total) return 'text-yellow-700';
-		return 'text-red-700';
+		if (pendiente <= 0) return 'saldo-ok';
+		if (pendiente < total) return 'saldo-parcial';
+		return 'saldo-pendiente';
 	}
 
 	/** @param {string} id */
@@ -51,18 +51,16 @@
 	<title>{cotizacion.numero} · Cotizaciones · GestorPyme</title>
 </svelte:head>
 
-<div class="mx-auto flex max-w-6xl flex-col gap-5">
-	<div class="flex flex-wrap items-start justify-between gap-3">
+<div class="page">
+	<div class="page-head">
 		<div>
-			<a class="text-sm text-indigo-700 hover:underline" href={resolve('/cotizaciones')}>Volver al listado</a>
-			<div class="mt-2 flex flex-wrap items-center gap-3">
-				<h1 class="text-2xl font-semibold">{cotizacion.numero}</h1>
-				<span class="rounded-full px-2.5 py-0.5 text-xs font-medium {claseEstado(cotizacion.estado)}">
-					{etiquetaEstado(cotizacion.estado)}
-				</span>
+			<a class="link back-link" href={resolve('/cotizaciones')}>Volver al listado</a>
+			<div class="actions">
+				<h1 class="page-title">{cotizacion.numero}</h1>
+				<span class={claseEstado(cotizacion.estado)}>{etiquetaEstado(cotizacion.estado)}</span>
 			</div>
-			<p class="mt-1 text-sm text-slate-600">
-				<a class="text-indigo-700 hover:underline" href={resolve('/clientes/[id]', { id: cotizacion.cliente.id })}>
+			<p class="page-lead">
+				<a class="link" href={resolve('/clientes/[id]', { id: cotizacion.cliente.id })}>
 					{cotizacion.cliente.nombre}
 				</a>
 				{#if cotizacion.cliente.empresa}
@@ -71,16 +69,11 @@
 			</p>
 		</div>
 		{#if data.transiciones.length > 0}
-			<div class="flex flex-wrap gap-2">
+			<div class="actions">
 				{#each data.transiciones as destino (destino)}
 					<form method="POST" action="?/cambiarEstado" use:enhance>
 						<input type="hidden" name="estado" value={destino} />
-						<button
-							type="submit"
-							class="rounded-md px-3 py-2 text-sm font-medium {destino === 'RECHAZADA'
-								? 'border border-red-300 text-red-700 hover:bg-red-50'
-								: 'bg-slate-900 text-white hover:bg-slate-700'}"
-						>
+						<button type="submit" class={destino === 'RECHAZADA' ? 'btn btn-danger' : 'btn btn-primary'}>
 							{ETIQUETAS_TRANSICION[destino]}
 						</button>
 					</form>
@@ -90,10 +83,10 @@
 	</div>
 
 	{#if form?.error}
-		<p class="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{form.error}</p>
+		<p class="notice notice-error">{form.error}</p>
 	{/if}
 	{#if form?.success}
-		<p class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+		<p class="notice notice-ok">
 			{form.aviso ??
 				(form.accion === 'registrarPago'
 					? `Pago registrado. Saldo pendiente: ${formatearDinero(form.saldoPendiente)}`
@@ -103,112 +96,98 @@
 		</p>
 	{/if}
 	{#if avisoUrl === 'correo'}
-		<p class="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-			La cotización quedó enviada, pero el correo no se pudo entregar.
-		</p>
+		<p class="notice notice-warn">La cotización quedó enviada, pero el correo no se pudo entregar.</p>
 	{/if}
 
-	<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-		<h2 class="text-base font-semibold">Datos</h2>
-		<dl class="mt-4 grid gap-4 text-sm sm:grid-cols-3">
+	<section class="card card-pad">
+		<h2 class="section-title">Datos</h2>
+		<dl class="meta meta-3">
 			<div>
-				<dt class="text-slate-500">Fecha</dt>
-				<dd class="mt-0.5 font-medium">{formatearFecha(cotizacion.fecha)}</dd>
+				<dt>Fecha</dt>
+				<dd>{formatearFecha(cotizacion.fecha)}</dd>
 			</div>
 			<div>
-				<dt class="text-slate-500">Vencimiento</dt>
-				<dd class="mt-0.5 font-medium">{formatearFecha(cotizacion.vencimiento)}</dd>
+				<dt>Vencimiento</dt>
+				<dd>{formatearFecha(cotizacion.vencimiento)}</dd>
 			</div>
 			<div>
-				<dt class="text-slate-500">Correo</dt>
-				<dd class="mt-0.5 font-medium">{cotizacion.cliente.correo}</dd>
+				<dt>Correo</dt>
+				<dd>{cotizacion.cliente.correo}</dd>
 			</div>
 		</dl>
 		{#if cotizacion.notas}
-			<p class="mt-4 text-sm whitespace-pre-wrap text-slate-700">{cotizacion.notas}</p>
+			<p class="page-lead">{cotizacion.notas}</p>
 		{/if}
 	</section>
 
-	<section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-		<div class="border-b border-slate-200 px-5 py-4">
-			<h2 class="text-base font-semibold">Conceptos</h2>
+	<section class="card">
+		<div class="card-head">
+			<h2 class="section-title">Conceptos</h2>
 		</div>
-		<div class="overflow-x-auto">
-			<table class="min-w-full text-left text-sm">
-				<thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+		<div class="table-wrap">
+			<table class="data">
+				<thead>
 					<tr>
-						<th class="px-4 py-3 font-medium">Descripción</th>
-						<th class="px-4 py-3 font-medium">Cantidad</th>
-						<th class="px-4 py-3 font-medium">Precio</th>
-						<th class="px-4 py-3 font-medium">Subtotal</th>
+						<th>Descripción</th>
+						<th>Cantidad</th>
+						<th>Precio</th>
+						<th>Subtotal</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each data.conceptos as concepto (concepto.id)}
-						<tr class="border-t border-slate-100">
-							<td class="px-4 py-3">{concepto.descripcion}</td>
-							<td class="px-4 py-3">{concepto.cantidad}</td>
-							<td class="px-4 py-3">{formatearDinero(concepto.precioUnitario)}</td>
-							<td class="px-4 py-3">{formatearDinero(concepto.subtotal)}</td>
+						<tr>
+							<td>{concepto.descripcion}</td>
+							<td>{concepto.cantidad}</td>
+							<td>{formatearDinero(concepto.precioUnitario)}</td>
+							<td>{formatearDinero(concepto.subtotal)}</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
 		</div>
-		<div class="grid justify-end gap-1 border-t border-slate-200 px-5 py-4 text-sm">
-			<p class="text-slate-600">Subtotal: {formatearDinero(cotizacion.subtotal)}</p>
-			<p class="text-slate-600">IVA 16%: {formatearDinero(cotizacion.iva)}</p>
-			<p class="text-lg font-semibold">Total: {formatearDinero(cotizacion.total)}</p>
+		<div class="totals">
+			<p>Subtotal: {formatearDinero(cotizacion.subtotal)}</p>
+			<p>IVA 16%: {formatearDinero(cotizacion.iva)}</p>
+			<p class="total-strong">Total: {formatearDinero(cotizacion.total)}</p>
 		</div>
 	</section>
 
-	<section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-		<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-			<h2 class="text-base font-semibold">Pagos</h2>
+	<section class="card">
+		<div class="card-head">
+			<h2 class="section-title">Pagos</h2>
 			{#if cotizacion.estado !== 'PAGADA' && cotizacion.estado !== 'RECHAZADA'}
-				<button
-					type="button"
-					class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-					onclick={() => (showPago = true)}
-				>
-					Registrar pago
-				</button>
+				<button type="button" class="btn btn-primary" onclick={() => (showPago = true)}>Registrar pago</button>
 			{/if}
 		</div>
-		<div class="overflow-x-auto">
-			<table class="min-w-full text-left text-sm">
-				<thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+		<div class="table-wrap">
+			<table class="data">
+				<thead>
 					<tr>
-						<th class="px-4 py-3 font-medium">Fecha</th>
-						<th class="px-4 py-3 font-medium">Monto</th>
-						<th class="px-4 py-3 font-medium">Método</th>
-						<th class="px-4 py-3 font-medium">Referencia</th>
+						<th>Fecha</th>
+						<th>Monto</th>
+						<th>Método</th>
+						<th>Referencia</th>
 						{#if cotizacion.estado !== 'PAGADA'}
-							<th class="px-4 py-3 font-medium"></th>
+							<th></th>
 						{/if}
 					</tr>
 				</thead>
 				<tbody>
 					{#if data.pagos.length === 0}
 						<tr>
-							<td class="px-4 py-8 text-slate-500" colspan={cotizacion.estado === 'PAGADA' ? 4 : 5}>
-								No hay pagos registrados.
-							</td>
+							<td class="empty" colspan={cotizacion.estado === 'PAGADA' ? 4 : 5}>No hay pagos registrados.</td>
 						</tr>
 					{:else}
 						{#each data.pagos as pago (pago.id)}
-							<tr class="border-t border-slate-100">
-								<td class="px-4 py-3 whitespace-nowrap">{formatearFecha(pago.fecha)}</td>
-								<td class="px-4 py-3">{formatearDinero(pago.monto)}</td>
-								<td class="px-4 py-3">{etiquetaMetodo(pago.metodo)}</td>
-								<td class="px-4 py-3">{pago.referencia || '—'}</td>
+							<tr>
+								<td>{formatearFecha(pago.fecha)}</td>
+								<td>{formatearDinero(pago.monto)}</td>
+								<td>{etiquetaMetodo(pago.metodo)}</td>
+								<td>{pago.referencia || '—'}</td>
 								{#if cotizacion.estado !== 'PAGADA'}
-									<td class="px-4 py-3">
-										<button
-											type="button"
-											class="text-sm font-medium text-red-700 hover:underline"
-											onclick={() => pedirEliminar(pago.id)}
-										>
+									<td>
+										<button type="button" class="btn btn-danger btn-small" onclick={() => pedirEliminar(pago.id)}>
 											Eliminar
 										</button>
 									</td>
@@ -219,36 +198,36 @@
 				</tbody>
 			</table>
 		</div>
-		<div class="flex flex-wrap gap-6 border-t border-slate-200 px-5 py-4 text-sm">
-			<p>Total: <span class="font-semibold">{formatearDinero(cotizacion.total)}</span></p>
-			<p>Pagado: <span class="font-semibold">{formatearDinero(data.resumen.pagado)}</span></p>
+		<div class="summary">
+			<p>Total: <span>{formatearDinero(cotizacion.total)}</span></p>
+			<p>Pagado: <span>{formatearDinero(data.resumen.pagado)}</span></p>
 			<p>
 				Pendiente:
-				<span class="font-semibold {clasePendiente(data.resumen.pendiente, cotizacion.total)}">
+				<span class={clasePendiente(data.resumen.pendiente, cotizacion.total)}>
 					{formatearDinero(data.resumen.pendiente)}
 				</span>
 			</p>
 		</div>
 	</section>
 
-	<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-		<h2 class="text-base font-semibold">Historial</h2>
+	<section class="card card-pad">
+		<h2 class="section-title">Historial</h2>
 		{#if data.historial.length === 0}
-			<p class="mt-3 text-sm text-slate-500">Sin cambios de estado.</p>
+			<p class="page-lead">Sin cambios de estado.</p>
 		{:else}
-			<ol class="mt-4 grid gap-3">
+			<ol class="timeline">
 				{#each data.historial as entrada (entrada.id)}
-					<li class="border-l-2 border-indigo-200 pl-4">
-						<p class="text-sm font-medium">
+					<li>
+						<p>
 							{#if entrada.estadoAnterior}
 								{etiquetaEstado(entrada.estadoAnterior)} → {etiquetaEstado(entrada.estadoNuevo)}
 							{:else}
 								Alta como {etiquetaEstado(entrada.estadoNuevo)}
 							{/if}
 						</p>
-						<p class="text-xs text-slate-500">{formatearFechaHora(entrada.creadoEn)}</p>
+						<p class="muted">{formatearFechaHora(entrada.creadoEn)}</p>
 						{#if entrada.nota}
-							<p class="mt-1 text-sm text-slate-600">{entrada.nota}</p>
+							<p class="muted">{entrada.nota}</p>
 						{/if}
 					</li>
 				{/each}
@@ -258,20 +237,20 @@
 </div>
 
 {#if showPago}
-	<div class="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center">
-		<button type="button" class="absolute inset-0 cursor-default" aria-label="Cerrar" onclick={() => (showPago = false)}></button>
-		<div class="relative z-10 w-full max-w-md rounded-xl bg-white p-5 shadow-xl" role="dialog" aria-modal="true">
-			<div class="mb-4 flex items-start justify-between gap-3">
-				<h2 class="text-lg font-semibold">Registrar pago</h2>
-				<button type="button" class="text-sm text-slate-500" onclick={() => (showPago = false)}>Cerrar</button>
+	<div class="modal-root">
+		<button type="button" class="modal-dismiss" aria-label="Cerrar" onclick={() => (showPago = false)}></button>
+		<div class="modal" role="dialog" aria-modal="true">
+			<div class="modal-head">
+				<h2 class="section-title">Registrar pago</h2>
+				<button type="button" class="btn btn-ghost btn-small" onclick={() => (showPago = false)}>Cerrar</button>
 			</div>
 			{#if form?.accion === 'registrarPago' && form?.error}
-				<p class="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{form.error}</p>
+				<p class="notice notice-error">{form.error}</p>
 			{/if}
 			<form
 				method="POST"
 				action="?/registrarPago"
-				class="grid gap-3"
+				class="form-grid"
 				use:enhance={() => {
 					enviandoPago = true;
 					return async ({ result, update }) => {
@@ -281,7 +260,7 @@
 					};
 				}}
 			>
-				<label class="grid gap-1 text-sm font-medium" for="pago-monto">
+				<label class="label" for="pago-monto">
 					Monto (MXN)
 					<input
 						id="pago-monto"
@@ -292,30 +271,26 @@
 						inputmode="decimal"
 						placeholder="0.00"
 						required
-						class="rounded-md border border-slate-300 px-3 py-2 font-normal"
+						class="control"
 					/>
 				</label>
-				<label class="grid gap-1 text-sm font-medium" for="pago-fecha">
+				<label class="label" for="pago-fecha">
 					Fecha
-					<input id="pago-fecha" name="fecha" type="date" required value={hoy()} class="rounded-md border border-slate-300 px-3 py-2 font-normal" />
+					<input id="pago-fecha" name="fecha" type="date" required value={hoy()} class="control" />
 				</label>
-				<label class="grid gap-1 text-sm font-medium" for="pago-metodo">
+				<label class="label" for="pago-metodo">
 					Método
-					<select id="pago-metodo" name="metodo" required class="rounded-md border border-slate-300 px-3 py-2 font-normal">
+					<select id="pago-metodo" name="metodo" required class="control">
 						{#each METODOS_PAGO as metodo (metodo.value)}
 							<option value={metodo.value}>{metodo.label}</option>
 						{/each}
 					</select>
 				</label>
-				<label class="grid gap-1 text-sm font-medium" for="pago-referencia">
+				<label class="label" for="pago-referencia">
 					Referencia
-					<input id="pago-referencia" name="referencia" class="rounded-md border border-slate-300 px-3 py-2 font-normal" />
+					<input id="pago-referencia" name="referencia" class="control" />
 				</label>
-				<button
-					type="submit"
-					class="mt-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
-					disabled={enviandoPago}
-				>
+				<button type="submit" class="btn btn-primary" disabled={enviandoPago}>
 					{enviandoPago ? 'Guardando…' : 'Guardar pago'}
 				</button>
 			</form>
@@ -324,23 +299,18 @@
 {/if}
 
 {#if confirmDelete}
-	<div class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-4 sm:items-center">
-		<button
-			type="button"
-			class="absolute inset-0 cursor-default"
-			aria-label="Cerrar"
-			onclick={() => (confirmDelete = false)}
-		></button>
-		<div class="relative z-10 w-full max-w-md rounded-xl bg-white p-5 shadow-xl" role="dialog" aria-modal="true">
-			<h2 class="text-lg font-semibold">Eliminar pago</h2>
-			<p class="mt-2 text-sm text-slate-600">Esta acción quita el pago y recalcula el saldo pendiente.</p>
+	<div class="modal-root modal-front">
+		<button type="button" class="modal-dismiss" aria-label="Cerrar" onclick={() => (confirmDelete = false)}></button>
+		<div class="modal" role="dialog" aria-modal="true">
+			<h2 class="section-title">Eliminar pago</h2>
+			<p class="page-lead">Esta acción quita el pago y recalcula el saldo pendiente.</p>
 			{#if form?.accion === 'eliminarPago' && form?.error}
-				<p class="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{form.error}</p>
+				<p class="notice notice-error">{form.error}</p>
 			{/if}
 			<form
 				method="POST"
 				action="?/eliminarPago"
-				class="mt-4 flex justify-end gap-2"
+				class="form-actions"
 				use:enhance={() => {
 					enviandoPago = true;
 					return async ({ result, update }) => {
@@ -351,18 +321,8 @@
 				}}
 			>
 				<input type="hidden" name="pagoId" value={pagoId} />
-				<button
-					type="button"
-					class="rounded-md border border-slate-300 px-4 py-2 text-sm"
-					onclick={() => (confirmDelete = false)}
-				>
-					Cancelar
-				</button>
-				<button
-					type="submit"
-					class="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-600 disabled:opacity-60"
-					disabled={enviandoPago}
-				>
+				<button type="button" class="btn btn-ghost" onclick={() => (confirmDelete = false)}>Cancelar</button>
+				<button type="submit" class="btn btn-danger" disabled={enviandoPago}>
 					{enviandoPago ? 'Eliminando…' : 'Eliminar pago'}
 				</button>
 			</form>

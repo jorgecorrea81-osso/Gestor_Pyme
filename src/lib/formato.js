@@ -54,12 +54,12 @@ export function etiquetaEstado(estado) {
 /** @param {string} estado */
 export function claseEstado(estado) {
 	const clases = {
-		BORRADOR: 'bg-slate-200 text-slate-700',
-		ENVIADA: 'bg-amber-100 text-amber-900',
-		APROBADA: 'bg-green-100 text-green-800',
-		RECHAZADA: 'bg-red-100 text-red-800',
-		FACTURADA: 'bg-purple-100 text-purple-800',
-		PAGADA: 'bg-teal-100 text-teal-800'
+		BORRADOR: 'badge badge-borrador',
+		ENVIADA: 'badge badge-enviada',
+		APROBADA: 'badge badge-aprobada',
+		RECHAZADA: 'badge badge-rechazada',
+		FACTURADA: 'badge badge-facturada',
+		PAGADA: 'badge badge-pagada'
 	};
-	return clases[estado] ?? 'bg-slate-100 text-slate-700';
+	return clases[estado] ?? 'badge';
 }

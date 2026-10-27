@@ -48,29 +48,29 @@
 	<title>Nueva cotización · GestorPyme</title>
 </svelte:head>
 
-<div class="mx-auto flex max-w-4xl flex-col gap-4">
+<div class="page page-narrow">
 	<div>
-		<a class="text-sm text-indigo-700 hover:underline" href={resolve('/cotizaciones')}>Volver al listado</a>
-		<h1 class="mt-2 text-2xl font-semibold">Nueva cotización</h1>
-		<p class="mt-1 text-sm text-slate-600">Número previsto: {data.numero}. Se confirma al guardar.</p>
+		<a class="link back-link" href={resolve('/cotizaciones')}>Volver al listado</a>
+		<h1 class="page-title">Nueva cotización</h1>
+		<p class="page-lead">Número previsto: {data.numero}. Se confirma al guardar.</p>
 	</div>
 
 	{#if data.clientes.length === 0}
-		<p class="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+		<p class="notice notice-warn">
 			No hay clientes activos.
-			<a class="font-medium underline" href={resolve('/clientes')}>Registra uno</a>
+			<a class="link" href={resolve('/clientes')}>Registra uno</a>
 			antes de cotizar.
 		</p>
 	{/if}
 
 	{#if errorCampo('form')}
-		<p class="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">{errorCampo('form')}</p>
+		<p class="notice notice-error">{errorCampo('form')}</p>
 	{/if}
 
 	<form
 		method="POST"
 		action="?/guardar"
-		class="flex flex-col gap-4"
+		class="page"
 		use:enhance={() => {
 			enviando = true;
 			return async ({ update }) => {
@@ -79,17 +79,15 @@
 			};
 		}}
 	>
-		<section class="grid gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2">
-			<label class="grid gap-1 text-sm font-medium sm:col-span-2" for="cot-cliente">
+		<section class="card card-pad form-grid form-2">
+			<label class="label span-2" for="cot-cliente">
 				Cliente
 				<select
 					id="cot-cliente"
 					name="clienteId"
 					required
 					bind:value={clienteId}
-					class="rounded-md border px-3 py-2 font-normal {errorCampo('clienteId')
-						? 'border-red-400'
-						: 'border-slate-300'}"
+					class="control {errorCampo('clienteId') ? 'is-invalid' : ''}"
 				>
 					<option value="">Selecciona un cliente</option>
 					{#each data.clientes as cliente (cliente.id)}
@@ -99,11 +97,11 @@
 					{/each}
 				</select>
 				{#if errorCampo('clienteId')}
-					<span class="font-normal text-red-600">{errorCampo('clienteId')}</span>
+					<span class="field-error">{errorCampo('clienteId')}</span>
 				{/if}
 			</label>
 
-			<label class="grid gap-1 text-sm font-medium" for="cot-fecha">
+			<label class="label" for="cot-fecha">
 				Fecha
 				<input
 					id="cot-fecha"
@@ -111,85 +109,71 @@
 					type="date"
 					required
 					bind:value={fecha}
-					class="rounded-md border px-3 py-2 font-normal {errorCampo('fecha')
-						? 'border-red-400'
-						: 'border-slate-300'}"
+					class="control {errorCampo('fecha') ? 'is-invalid' : ''}"
 				/>
 				{#if errorCampo('fecha')}
-					<span class="font-normal text-red-600">{errorCampo('fecha')}</span>
+					<span class="field-error">{errorCampo('fecha')}</span>
 				{/if}
 			</label>
 
-			<label class="grid gap-1 text-sm font-medium" for="cot-vencimiento">
+			<label class="label" for="cot-vencimiento">
 				Vencimiento
 				<input
 					id="cot-vencimiento"
 					name="vencimiento"
 					type="date"
 					bind:value={vencimiento}
-					class="rounded-md border px-3 py-2 font-normal {errorCampo('vencimiento')
-						? 'border-red-400'
-						: 'border-slate-300'}"
+					class="control {errorCampo('vencimiento') ? 'is-invalid' : ''}"
 				/>
 				{#if errorCampo('vencimiento')}
-					<span class="font-normal text-red-600">{errorCampo('vencimiento')}</span>
+					<span class="field-error">{errorCampo('vencimiento')}</span>
 				{/if}
 			</label>
 		</section>
 
-		<section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-			<div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-				<h2 class="text-base font-semibold">Conceptos</h2>
-				<button
-					type="button"
-					class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50"
-					onclick={agregarConcepto}
-				>
+		<section class="card">
+			<div class="card-head">
+				<h2 class="section-title">Conceptos</h2>
+				<button type="button" class="btn btn-ghost btn-small" onclick={agregarConcepto}>
 					Agregar concepto
 				</button>
 			</div>
 
 			{#if errorCampo('conceptos')}
-				<p class="px-5 pt-4 text-sm text-red-600">{errorCampo('conceptos')}</p>
+				<p class="notice notice-error">{errorCampo('conceptos')}</p>
 			{/if}
 
-			<div class="overflow-x-auto">
-				<table class="min-w-full text-left text-sm">
-					<thead class="text-xs tracking-wide text-slate-500 uppercase">
+			<div class="table-wrap">
+				<table class="data">
+					<thead>
 						<tr>
-							<th class="px-4 py-3 font-medium">Descripción</th>
-							<th class="px-4 py-3 font-medium">Cantidad</th>
-							<th class="px-4 py-3 font-medium">Precio</th>
-							<th class="px-4 py-3 font-medium">Subtotal</th>
-							<th class="px-4 py-3 font-medium"></th>
+							<th>Descripción</th>
+							<th>Cantidad</th>
+							<th>Precio</th>
+							<th>Subtotal</th>
+							<th></th>
 						</tr>
 					</thead>
 					<tbody>
 						{#if conceptos.length === 0}
 							<tr>
-								<td class="px-4 py-6 text-slate-500" colspan="5">Agrega al menos un concepto.</td>
+								<td class="empty" colspan="5">Agrega al menos un concepto.</td>
 							</tr>
 						{:else}
 							{#each conceptos as concepto, indice (indice)}
-								<tr class="border-t border-slate-100">
-									<td class="px-4 py-3">
+								<tr>
+									<td>
 										<input
 											name="descripcion"
 											required
 											bind:value={concepto.descripcion}
-											class="w-full min-w-48 rounded-md border px-3 py-2 {errorCampo(
-												`conceptos.${indice}.descripcion`
-											)
-												? 'border-red-400'
-												: 'border-slate-300'}"
+											class="control {errorCampo(`conceptos.${indice}.descripcion`) ? 'is-invalid' : ''}"
 										/>
 										{#if errorCampo(`conceptos.${indice}.descripcion`)}
-											<span class="mt-1 block text-xs text-red-600">
-												{errorCampo(`conceptos.${indice}.descripcion`)}
-											</span>
+											<span class="field-error">{errorCampo(`conceptos.${indice}.descripcion`)}</span>
 										{/if}
 									</td>
-									<td class="px-4 py-3">
+									<td>
 										<input
 											name="cantidad"
 											type="number"
@@ -197,12 +181,10 @@
 											step="0.01"
 											required
 											bind:value={concepto.cantidad}
-											class="w-28 rounded-md border px-3 py-2 {errorCampo(`conceptos.${indice}.cantidad`)
-												? 'border-red-400'
-												: 'border-slate-300'}"
+											class="control control-qty {errorCampo(`conceptos.${indice}.cantidad`) ? 'is-invalid' : ''}"
 										/>
 									</td>
-									<td class="px-4 py-3">
+									<td>
 										<input
 											name="precio"
 											type="number"
@@ -210,18 +192,12 @@
 											step="0.01"
 											required
 											bind:value={concepto.precio}
-											class="w-32 rounded-md border px-3 py-2 {errorCampo(`conceptos.${indice}.precio`)
-												? 'border-red-400'
-												: 'border-slate-300'}"
+											class="control control-price {errorCampo(`conceptos.${indice}.precio`) ? 'is-invalid' : ''}"
 										/>
 									</td>
-									<td class="px-4 py-3 whitespace-nowrap">{formatearDinero(subtotalConcepto(concepto))}</td>
-									<td class="px-4 py-3">
-										<button
-											type="button"
-											class="text-sm text-red-700 hover:underline"
-											onclick={() => quitarConcepto(indice)}
-										>
+									<td>{formatearDinero(subtotalConcepto(concepto))}</td>
+									<td>
+										<button type="button" class="btn btn-danger btn-small" onclick={() => quitarConcepto(indice)}>
 											Quitar
 										</button>
 									</td>
@@ -232,19 +208,19 @@
 				</table>
 			</div>
 
-			<div class="grid justify-end gap-1 border-t border-slate-200 px-5 py-4 text-sm">
-				<p class="text-slate-600">Subtotal: {formatearDinero(totales.subtotal)}</p>
-				<p class="text-slate-600">IVA 16%: {formatearDinero(totales.iva)}</p>
-				<p class="text-lg font-semibold">Total: {formatearDinero(totales.total)}</p>
+			<div class="totals">
+				<p>Subtotal: {formatearDinero(totales.subtotal)}</p>
+				<p>IVA 16%: {formatearDinero(totales.iva)}</p>
+				<p class="total-strong">Total: {formatearDinero(totales.total)}</p>
 			</div>
 		</section>
 
-		<div class="flex flex-wrap justify-end gap-2">
+		<div class="form-actions">
 			<button
 				type="submit"
 				name="intencion"
 				value="borrador"
-				class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60"
+				class="btn btn-ghost"
 				disabled={enviando || data.clientes.length === 0}
 			>
 				Guardar borrador
@@ -253,7 +229,7 @@
 				type="submit"
 				name="intencion"
 				value="enviar"
-				class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
+				class="btn btn-primary"
 				disabled={enviando || data.clientes.length === 0}
 			>
 				{enviando ? 'Guardando…' : 'Enviar al cliente'}

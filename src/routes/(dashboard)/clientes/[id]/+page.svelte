@@ -20,100 +20,93 @@
 	<title>{cliente.nombre} · Clientes · GestorPyme</title>
 </svelte:head>
 
-<div class="mx-auto flex max-w-6xl flex-col gap-5">
+<div class="page">
 	<div>
-		<a class="text-sm text-indigo-700 hover:underline" href={resolve('/clientes')}>Volver al listado</a>
-		<div class="mt-2 flex flex-wrap items-center gap-3">
-			<h1 class="text-2xl font-semibold">{cliente.nombre}</h1>
-			<span
-				class="rounded-full px-2.5 py-0.5 text-xs font-medium {cliente.activo
-					? 'bg-emerald-100 text-emerald-800'
-					: 'bg-slate-200 text-slate-600'}"
-			>
+		<a class="link back-link" href={resolve('/clientes')}>Volver al listado</a>
+		<div class="actions">
+			<h1 class="page-title">{cliente.nombre}</h1>
+			<span class={cliente.activo ? 'badge badge-activo' : 'badge badge-inactivo'}>
 				{cliente.activo ? 'Activo' : 'Inactivo'}
 			</span>
 		</div>
 		{#if cliente.empresa}
-			<p class="mt-1 text-sm text-slate-600">{cliente.empresa}</p>
+			<p class="page-lead">{cliente.empresa}</p>
 		{/if}
 	</div>
 
-	<div class="grid gap-3 sm:grid-cols-3">
+	<div class="kpi-grid kpi-grid-3">
 		{#each kpis as kpi (kpi.etiqueta)}
-			<article class="rounded-xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
-				<p class="text-sm text-slate-500">{kpi.etiqueta}</p>
-				<p class="mt-1 text-2xl font-semibold">{formatearDinero(kpi.valor)}</p>
+			<article class="card kpi">
+				<p class="kpi-label">{kpi.etiqueta}</p>
+				<p class="kpi-value">{formatearDinero(kpi.valor)}</p>
 			</article>
 		{/each}
 	</div>
 
-	<section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-		<h2 class="text-base font-semibold">Datos del cliente</h2>
-		<dl class="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+	<section class="card card-pad">
+		<h2 class="section-title">Datos del cliente</h2>
+		<dl class="meta meta-2">
 			<div>
-				<dt class="text-slate-500">RFC</dt>
-				<dd class="mt-0.5 font-medium">{cliente.rfc || '—'}</dd>
-			</div>
-			<div>
-				<dt class="text-slate-500">Correo</dt>
-				<dd class="mt-0.5 font-medium">{cliente.correo}</dd>
+				<dt>RFC</dt>
+				<dd>{cliente.rfc || '—'}</dd>
 			</div>
 			<div>
-				<dt class="text-slate-500">Teléfono</dt>
-				<dd class="mt-0.5 font-medium">{cliente.telefono || '—'}</dd>
+				<dt>Correo</dt>
+				<dd>{cliente.correo}</dd>
 			</div>
 			<div>
-				<dt class="text-slate-500">Fecha de alta</dt>
-				<dd class="mt-0.5 font-medium">{formatearFecha(cliente.creadoEn)}</dd>
+				<dt>Teléfono</dt>
+				<dd>{cliente.telefono || '—'}</dd>
 			</div>
-			<div class="sm:col-span-2">
-				<dt class="text-slate-500">Dirección</dt>
-				<dd class="mt-0.5 font-medium">{cliente.direccion || '—'}</dd>
+			<div>
+				<dt>Fecha de alta</dt>
+				<dd>{formatearFecha(cliente.creadoEn)}</dd>
 			</div>
-			<div class="sm:col-span-2">
-				<dt class="text-slate-500">Notas</dt>
-				<dd class="mt-0.5 font-medium whitespace-pre-wrap">{cliente.notas || '—'}</dd>
+			<div class="span-2">
+				<dt>Dirección</dt>
+				<dd>{cliente.direccion || '—'}</dd>
+			</div>
+			<div class="span-2">
+				<dt>Notas</dt>
+				<dd>{cliente.notas || '—'}</dd>
 			</div>
 		</dl>
 	</section>
 
-	<section class="rounded-xl border border-slate-200 bg-white shadow-sm">
-		<div class="border-b border-slate-200 px-5 py-4">
-			<h2 class="text-base font-semibold">Cotizaciones</h2>
+	<section class="card">
+		<div class="card-head">
+			<h2 class="section-title">Cotizaciones</h2>
 		</div>
-		<div class="overflow-x-auto">
-			<table class="min-w-full text-left text-sm">
-				<thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+		<div class="table-wrap">
+			<table class="data">
+				<thead>
 					<tr>
-						<th class="px-4 py-3 font-medium">Número</th>
-						<th class="px-4 py-3 font-medium">Estado</th>
-						<th class="px-4 py-3 font-medium">Fecha</th>
-						<th class="px-4 py-3 font-medium">Vencimiento</th>
-						<th class="px-4 py-3 font-medium">Total</th>
-						<th class="px-4 py-3 font-medium">Cobrado</th>
+						<th>Número</th>
+						<th>Estado</th>
+						<th>Fecha</th>
+						<th>Vencimiento</th>
+						<th>Total</th>
+						<th>Cobrado</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#if data.cotizaciones.length === 0}
 						<tr>
-							<td class="px-4 py-8 text-slate-500" colspan="6">Este cliente no tiene cotizaciones.</td>
+							<td class="empty" colspan="6">Este cliente no tiene cotizaciones.</td>
 						</tr>
 					{:else}
 						{#each data.cotizaciones as cotizacion (cotizacion.id)}
-							<tr class="border-t border-slate-100">
-								<td class="px-4 py-3 font-medium">
-									<a
-										class="text-indigo-700 hover:underline"
-										href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}
-									>
+							<tr>
+								<td>
+									<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
 										{cotizacion.numero}
 									</a>
 								</td>
-								<td class="px-4 py-3">{etiquetaEstado(cotizacion.estado)}</td>
-								<td class="px-4 py-3 whitespace-nowrap">{formatearFecha(cotizacion.fecha)}</td>
-								<td class="px-4 py-3 whitespace-nowrap">{formatearFecha(cotizacion.vencimiento)}</td>
-								<td class="px-4 py-3">{formatearDinero(cotizacion.total)}</td>
-								<td class="px-4 py-3">{formatearDinero(cotizacion.pagado)}</td>
+								<td>{etiquetaEstado(cotizacion.estado)}</td>
+								<td>{formatearFecha(cotizacion.fecha)}</td>
+								<td>{formatearFecha(cotizacion.vencimiento)}</td>
+								<td>{formatearDinero(cotizacion.total)}</td>
+								<td>{formatearDinero(cotizacion.pagado)}</td>
 							</tr>
 						{/each}
 					{/if}
@@ -123,28 +116,21 @@
 	</section>
 
 	{#if cliente.activo}
-		<section class="rounded-xl border border-red-200 bg-white p-5">
-			<h2 class="text-base font-semibold text-red-800">Desactivar cliente</h2>
-			<p class="mt-1 text-sm text-slate-600">
-				El cliente deja de mostrarse en el listado. Sus cotizaciones se conservan.
-			</p>
+		<section class="card card-pad">
+			<h2 class="section-title">Desactivar cliente</h2>
+			<p class="page-lead">El cliente deja de mostrarse en el listado. Sus cotizaciones se conservan.</p>
 			{#if form?.errors?.form}
-				<p class="mt-3 text-sm text-red-700">{form.errors.form}</p>
+				<p class="notice notice-error">{form.errors.form}</p>
 			{/if}
 			<form
 				method="POST"
 				action="?/desactivar"
-				class="mt-4"
+				class="form-actions"
 				use:enhance={({ cancel }) => {
 					if (!confirm('¿Desactivar este cliente? Dejará de aparecer en el listado.')) cancel();
 				}}
 			>
-				<button
-					type="submit"
-					class="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-600"
-				>
-					Desactivar cliente
-				</button>
+				<button type="submit" class="btn btn-danger">Desactivar cliente</button>
 			</form>
 		</section>
 	{/if}

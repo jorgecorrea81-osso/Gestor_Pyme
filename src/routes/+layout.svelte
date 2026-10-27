@@ -29,58 +29,73 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+	<link
+		href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@600;700&display=swap"
+		rel="stylesheet"
+	/>
 </svelte:head>
+
+{#snippet navIcon(label)}
+	<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+		{#if label === 'Dashboard'}
+			<path stroke-linecap="round" stroke-linejoin="round" d="M4 10.5 12 4l8 6.5" />
+			<path stroke-linecap="round" stroke-linejoin="round" d="M6 9.8V20h12V9.8" />
+		{:else if label === 'Clientes'}
+			<circle cx="9" cy="8" r="2.25" />
+			<path stroke-linecap="round" d="M4.5 18.5c.6-2.4 2.4-3.5 4.5-3.5s3.9 1.1 4.5 3.5" />
+			<circle cx="16" cy="9" r="1.75" />
+			<path stroke-linecap="round" d="M14.2 18.5c.3-1.6 1.3-2.6 2.8-2.9" />
+		{:else if label === 'Cotizaciones'}
+			<path stroke-linecap="round" stroke-linejoin="round" d="M7 4.5h7.5L19 9v10.5H7z" />
+			<path stroke-linecap="round" d="M14.5 4.5V9H19M9.5 13h5M9.5 16.5h3.5" />
+		{:else}
+			<rect x="4" y="6" width="16" height="12" rx="1.5" />
+			<path stroke-linecap="round" d="M4 10h16M8 14.5h3" />
+		{/if}
+	</svg>
+{/snippet}
 
 {#snippet app()}
 	{#if isSignIn}
 		{@render children()}
 	{:else}
-		<div class="min-h-screen bg-slate-100 text-slate-900 md:grid md:grid-cols-[240px_1fr]">
-			<aside
-				class="border-b border-slate-200 bg-slate-950 text-slate-100 md:border-r md:border-b-0"
-			>
-				<div class="px-5 py-5">
-					<p class="text-xs font-medium tracking-wide text-indigo-300">Despacho</p>
-					<p class="text-lg font-semibold">GestorPyme</p>
+		<div class="shell">
+			<aside class="sidebar">
+				<div class="brand">
+					<p class="brand-kicker">Despacho</p>
+					<p class="brand-name">GestorPyme</p>
 				</div>
-				<nav class="flex gap-1 overflow-x-auto px-3 pb-4 md:flex-col md:px-3">
+				<nav class="nav">
 					{#each links as link (link.href)}
 						<a
 							href={link.href}
-							class="rounded-md px-3 py-2 text-sm whitespace-nowrap {page.url.pathname ===
-								link.href || page.url.pathname.startsWith(link.href + '/')
-								? 'bg-indigo-500 text-white'
-								: 'text-slate-300 hover:bg-slate-800 hover:text-white'}"
+							class="nav-link"
+							class:is-active={page.url.pathname === link.href ||
+								page.url.pathname.startsWith(link.href + '/')}
 						>
+							{@render navIcon(link.label)}
 							{link.label}
 						</a>
 					{/each}
 				</nav>
 			</aside>
 
-			<div class="flex min-w-0 flex-col">
-				<header
-					class="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 md:px-6"
-				>
-					<p class="text-sm text-slate-500">Clientes, cotizaciones y cobranza</p>
-					<div class="flex items-center gap-3">
+			<div class="workspace">
+				<header class="topbar">
+					<p class="topbar-note">Clientes, cotizaciones y cobranza</p>
+					<div class="topbar-user">
 						{#if data.user}
-							<img
-								src={data.user.imageUrl}
-								alt=""
-								class="h-9 w-9 rounded-full bg-slate-200 object-cover"
-							/>
-							<span class="hidden text-sm font-medium sm:inline">{nombre}</span>
+							<img src={data.user.imageUrl} alt="" class="avatar" />
+							<span class="user-name">{nombre}</span>
 						{/if}
-						<SignOutButton
-							redirectUrl="/sign-in"
-							class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
-						>
+						<SignOutButton redirectUrl="/sign-in" class="btn btn-ghost btn-small">
 							Cerrar sesión
 						</SignOutButton>
 					</div>
 				</header>
-				<main class="flex-1 px-4 py-6 md:px-6">
+				<main class="content">
 					{@render children()}
 				</main>
 			</div>
