@@ -3,6 +3,16 @@
 	import { Bar, Doughnut } from 'svelte-chartjs';
 	import { ArcElement, BarElement, CategoryScale, Chart, Legend, LinearScale, Tooltip } from 'chart.js';
 	import { claseEstado, etiquetaEstado, formatearDinero, formatearFecha } from '#lib/formato';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
+	import {
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow
+	} from '#lib/components/ui/table/index.js';
 
 	Chart.register(ArcElement, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
@@ -114,7 +124,7 @@
 
 	<div class="kpi-grid kpi-grid-4">
 		{#each kpis as kpi (kpi.etiqueta)}
-			<article class="card kpi" class:is-highlight={kpi.icono === 'cartera'}>
+			<Card class="kpi {kpi.icono === 'cartera' ? 'is-highlight' : ''}">
 				<div class="kpi-top">
 					<p class="kpi-label">{kpi.etiqueta}</p>
 					<span class="kpi-icon">
@@ -142,102 +152,112 @@
 					</span>
 				</div>
 				<p class="kpi-value">{kpi.valor}</p>
-			</article>
+			</Card>
 		{/each}
 	</div>
 
 	<div class="charts">
-		<section class="card card-pad">
-			<h2 class="section-title">Ingresos de los últimos 6 meses</h2>
-			<div class="chart-box">
-				<Bar data={chartData} options={chartOptions} />
-			</div>
-		</section>
-		<section class="card card-pad">
-			<h2 class="section-title">Cotizaciones por estado</h2>
-			<div class="chart-box">
-				<Doughnut data={donaData} options={donaOptions} />
-			</div>
-		</section>
+		<Card>
+			<CardHeader>
+				<CardTitle><h2 class="section-title">Ingresos de los últimos 6 meses</h2></CardTitle>
+			</CardHeader>
+			<CardContent>
+				<div class="chart-box">
+					<Bar data={chartData} options={chartOptions} />
+				</div>
+			</CardContent>
+		</Card>
+		<Card>
+			<CardHeader>
+				<CardTitle><h2 class="section-title">Cotizaciones por estado</h2></CardTitle>
+			</CardHeader>
+			<CardContent>
+				<div class="chart-box">
+					<Doughnut data={donaData} options={donaOptions} />
+				</div>
+			</CardContent>
+		</Card>
 	</div>
 
 	<div class="split">
-		<section class="card">
-			<div class="card-head">
-				<h2 class="section-title">Últimas cotizaciones</h2>
-			</div>
-			<div class="table-wrap">
-				<table class="data">
-					<thead>
-						<tr>
-							<th>Número</th>
-							<th>Cliente</th>
-							<th>Total</th>
-							<th>Estado</th>
-						</tr>
-					</thead>
-					<tbody>
+		<Card>
+			<CardHeader class="border-b">
+				<CardTitle><h2 class="section-title">Últimas cotizaciones</h2></CardTitle>
+			</CardHeader>
+			<CardContent class="px-0">
+				<Table class="min-w-[40rem]">
+					<TableHeader>
+						<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+							<TableHead class="text-[var(--color-primary-dark)]">Número</TableHead>
+							<TableHead class="text-[var(--color-primary-dark)]">Cliente</TableHead>
+							<TableHead class="text-[var(--color-primary-dark)]">Total</TableHead>
+							<TableHead class="text-[var(--color-primary-dark)]">Estado</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
 						{#if data.ultimasCots.length === 0}
-							<tr>
-								<td class="empty" colspan="4">Todavía no hay cotizaciones.</td>
-							</tr>
+							<TableRow>
+								<TableCell class="empty whitespace-normal" colspan={4}>Todavía no hay cotizaciones.</TableCell>
+							</TableRow>
 						{:else}
 							{#each data.ultimasCots as cotizacion (cotizacion.id)}
-								<tr>
-									<td>
+								<TableRow>
+									<TableCell class="whitespace-normal align-top">
 										<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
 											{cotizacion.numero}
 										</a>
 										<div class="muted">{formatearFecha(cotizacion.fecha)}</div>
-									</td>
-									<td>{cotizacion.cliente.nombre}</td>
-									<td>{formatearDinero(cotizacion.total)}</td>
-									<td>
-										<span class={claseEstado(cotizacion.estado)}>{etiquetaEstado(cotizacion.estado)}</span>
-									</td>
-								</tr>
+									</TableCell>
+									<TableCell class="whitespace-normal align-top">{cotizacion.cliente.nombre}</TableCell>
+									<TableCell class="whitespace-normal align-top">{formatearDinero(cotizacion.total)}</TableCell>
+									<TableCell class="whitespace-normal align-top">
+										<Badge variant="outline" class={claseEstado(cotizacion.estado)}>
+											{etiquetaEstado(cotizacion.estado)}
+										</Badge>
+									</TableCell>
+								</TableRow>
 							{/each}
 						{/if}
-					</tbody>
-				</table>
-			</div>
-		</section>
+					</TableBody>
+				</Table>
+			</CardContent>
+		</Card>
 
-		<section class="card">
-			<div class="card-head">
-				<h2 class="section-title">Clientes con mayor saldo</h2>
-			</div>
-			<div class="table-wrap">
-				<table class="data data-compact">
-					<thead>
-						<tr>
-							<th>Cliente</th>
-							<th>Pendiente</th>
-						</tr>
-					</thead>
-					<tbody>
+		<Card>
+			<CardHeader class="border-b">
+				<CardTitle><h2 class="section-title">Clientes con mayor saldo</h2></CardTitle>
+			</CardHeader>
+			<CardContent class="px-0">
+				<Table>
+					<TableHeader>
+						<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+							<TableHead class="text-[var(--color-primary-dark)]">Cliente</TableHead>
+							<TableHead class="text-[var(--color-primary-dark)]">Pendiente</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
 						{#if data.topClientes.length === 0}
-							<tr>
-								<td class="empty" colspan="2">No hay saldos pendientes.</td>
-							</tr>
+							<TableRow>
+								<TableCell class="empty whitespace-normal" colspan={2}>No hay saldos pendientes.</TableCell>
+							</TableRow>
 						{:else}
 							{#each data.topClientes as cliente (cliente.id)}
-								<tr>
-									<td>
+								<TableRow>
+									<TableCell class="whitespace-normal align-top">
 										<a class="link" href={resolve('/clientes/[id]', { id: cliente.id })}>
 											{cliente.nombre}
 										</a>
 										{#if cliente.empresa}
 											<div class="muted">{cliente.empresa}</div>
 										{/if}
-									</td>
-									<td>{formatearDinero(cliente.pendiente)}</td>
-								</tr>
+									</TableCell>
+									<TableCell class="whitespace-normal align-top">{formatearDinero(cliente.pendiente)}</TableCell>
+								</TableRow>
 							{/each}
 						{/if}
-					</tbody>
-				</table>
-			</div>
-		</section>
+					</TableBody>
+				</Table>
+			</CardContent>
+		</Card>
 	</div>
 </div>

@@ -10,6 +10,27 @@
 		formatearFecha,
 		formatearFechaHora
 	} from '#lib/formato';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card, CardAction, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
+	import { Dialog, DialogContent, DialogHeader, DialogTitle } from '#lib/components/ui/dialog/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import {
+		Select,
+		SelectContent,
+		SelectItem,
+		SelectTrigger,
+		SelectValue
+	} from '#lib/components/ui/select/index.js';
+	import {
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow
+	} from '#lib/components/ui/table/index.js';
 
 	let { data, form } = $props();
 
@@ -17,6 +38,7 @@
 	let confirmDelete = $state(false);
 	let pagoId = $state('');
 	let enviandoPago = $state(false);
+	let metodoPago = $state(METODOS_PAGO[0]?.value ?? '');
 
 	/** @param {number} pendiente @param {number} total */
 	function clasePendiente(pendiente, total) {
@@ -29,6 +51,21 @@
 	function pedirEliminar(id) {
 		pagoId = id;
 		confirmDelete = true;
+	}
+
+	function abrirPago() {
+		metodoPago = METODOS_PAGO[0]?.value ?? '';
+		showPago = true;
+	}
+
+	/** @param {boolean} abierto */
+	function alCambiarPago(abierto) {
+		if (!abierto && enviandoPago) showPago = true;
+	}
+
+	/** @param {boolean} abierto */
+	function alCambiarEliminar(abierto) {
+		if (!abierto && enviandoPago) confirmDelete = true;
 	}
 
 	const cotizacion = $derived(data.cotizacion);
@@ -57,7 +94,9 @@
 			<a class="link back-link" href={resolve('/cotizaciones')}>Volver al listado</a>
 			<div class="actions">
 				<h1 class="page-title">{cotizacion.numero}</h1>
-				<span class={claseEstado(cotizacion.estado)}>{etiquetaEstado(cotizacion.estado)}</span>
+				<Badge variant="outline" class={claseEstado(cotizacion.estado)}>
+					{etiquetaEstado(cotizacion.estado)}
+				</Badge>
 			</div>
 			<p class="page-lead">
 				<a class="link" href={resolve('/clientes/[id]', { id: cotizacion.cliente.id })}>
@@ -71,16 +110,16 @@
 		{#if cotizacion.estado === 'BORRADOR' || data.transiciones.length > 0}
 			<div class="actions">
 				{#if cotizacion.estado === 'BORRADOR'}
-					<a class="btn btn-ghost" href={resolve('/cotizaciones/[id]/editar', { id: cotizacion.id })}>
+					<Button variant="outline" href={resolve('/cotizaciones/[id]/editar', { id: cotizacion.id })}>
 						Editar borrador
-					</a>
+					</Button>
 				{/if}
 				{#each data.transiciones as destino (destino)}
 					<form method="POST" action="?/cambiarEstado" use:enhance>
 						<input type="hidden" name="estado" value={destino} />
-						<button type="submit" class={destino === 'RECHAZADA' ? 'btn btn-danger' : 'btn btn-primary'}>
+						<Button type="submit" variant={destino === 'RECHAZADA' ? 'destructive' : 'default'}>
 							{ETIQUETAS_TRANSICION[destino]}
-						</button>
+						</Button>
 					</form>
 				{/each}
 			</div>
@@ -104,105 +143,113 @@
 		<p class="notice notice-warn">La cotización quedó enviada, pero el correo no se pudo entregar.</p>
 	{/if}
 
-	<section class="card card-pad">
-		<h2 class="section-title">Datos</h2>
-		<dl class="meta meta-3">
-			<div>
-				<dt>Fecha</dt>
-				<dd>{formatearFecha(cotizacion.fecha)}</dd>
-			</div>
-			<div>
-				<dt>Vencimiento</dt>
-				<dd>{formatearFecha(cotizacion.vencimiento)}</dd>
-			</div>
-			<div>
-				<dt>Correo</dt>
-				<dd>{cotizacion.cliente.correo}</dd>
-			</div>
-		</dl>
-		{#if cotizacion.notas}
-			<p class="page-lead">{cotizacion.notas}</p>
-		{/if}
-	</section>
+	<Card>
+		<CardHeader>
+			<CardTitle><h2 class="section-title">Datos</h2></CardTitle>
+		</CardHeader>
+		<CardContent>
+			<dl class="meta meta-3">
+				<div>
+					<dt>Fecha</dt>
+					<dd>{formatearFecha(cotizacion.fecha)}</dd>
+				</div>
+				<div>
+					<dt>Vencimiento</dt>
+					<dd>{formatearFecha(cotizacion.vencimiento)}</dd>
+				</div>
+				<div>
+					<dt>Correo</dt>
+					<dd>{cotizacion.cliente.correo}</dd>
+				</div>
+			</dl>
+			{#if cotizacion.notas}
+				<p class="page-lead">{cotizacion.notas}</p>
+			{/if}
+		</CardContent>
+	</Card>
 
-	<section class="card">
-		<div class="card-head">
-			<h2 class="section-title">Conceptos</h2>
-		</div>
-		<div class="table-wrap">
-			<table class="data">
-				<thead>
-					<tr>
-						<th>Descripción</th>
-						<th>Cantidad</th>
-						<th>Precio</th>
-						<th>Subtotal</th>
-					</tr>
-				</thead>
-				<tbody>
+	<Card>
+		<CardHeader class="border-b">
+			<CardTitle><h2 class="section-title">Conceptos</h2></CardTitle>
+		</CardHeader>
+		<CardContent>
+			<Table class="min-w-[40rem]">
+				<TableHeader>
+					<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+						<TableHead class="text-[var(--color-primary-dark)]">Descripción</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Cantidad</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Precio</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Subtotal</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
 					{#each data.conceptos as concepto (concepto.id)}
-						<tr>
-							<td>{concepto.descripcion}</td>
-							<td>{concepto.cantidad}</td>
-							<td>{formatearDinero(concepto.precioUnitario)}</td>
-							<td>{formatearDinero(concepto.subtotal)}</td>
-						</tr>
+						<TableRow>
+							<TableCell class="whitespace-normal">{concepto.descripcion}</TableCell>
+							<TableCell class="whitespace-normal">{concepto.cantidad}</TableCell>
+							<TableCell class="whitespace-normal">{formatearDinero(concepto.precioUnitario)}</TableCell>
+							<TableCell class="whitespace-normal">{formatearDinero(concepto.subtotal)}</TableCell>
+						</TableRow>
 					{/each}
-				</tbody>
-			</table>
-		</div>
+				</TableBody>
+			</Table>
+		</CardContent>
 		<div class="totals">
 			<p>Subtotal: {formatearDinero(cotizacion.subtotal)}</p>
 			<p>IVA 16%: {formatearDinero(cotizacion.iva)}</p>
 			<p class="total-strong">Total: {formatearDinero(cotizacion.total)}</p>
 		</div>
-	</section>
+	</Card>
 
-	<section class="card">
-		<div class="card-head">
-			<h2 class="section-title">Pagos</h2>
+	<Card>
+		<CardHeader class="border-b">
+			<CardTitle><h2 class="section-title">Pagos</h2></CardTitle>
 			{#if cotizacion.estado !== 'PAGADA' && cotizacion.estado !== 'RECHAZADA'}
-				<button type="button" class="btn btn-primary" onclick={() => (showPago = true)}>Registrar pago</button>
+				<CardAction>
+					<Button type="button" size="sm" onclick={abrirPago}>Registrar pago</Button>
+				</CardAction>
 			{/if}
-		</div>
-		<div class="table-wrap">
-			<table class="data">
-				<thead>
-					<tr>
-						<th>Fecha</th>
-						<th>Monto</th>
-						<th>Método</th>
-						<th>Referencia</th>
+		</CardHeader>
+		<CardContent>
+			<Table class="min-w-[40rem]">
+				<TableHeader>
+					<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+						<TableHead class="text-[var(--color-primary-dark)]">Fecha</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Monto</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Método</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Referencia</TableHead>
 						{#if cotizacion.estado !== 'PAGADA'}
-							<th></th>
+							<TableHead></TableHead>
 						{/if}
-					</tr>
-				</thead>
-				<tbody>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
 					{#if data.pagos.length === 0}
-						<tr>
-							<td class="empty" colspan={cotizacion.estado === 'PAGADA' ? 4 : 5}>No hay pagos registrados.</td>
-						</tr>
+						<TableRow>
+							<TableCell class="empty whitespace-normal" colspan={cotizacion.estado === 'PAGADA' ? 4 : 5}>
+								No hay pagos registrados.
+							</TableCell>
+						</TableRow>
 					{:else}
 						{#each data.pagos as pago (pago.id)}
-							<tr>
-								<td>{formatearFecha(pago.fecha)}</td>
-								<td>{formatearDinero(pago.monto)}</td>
-								<td>{etiquetaMetodo(pago.metodo)}</td>
-								<td>{pago.referencia || '—'}</td>
+							<TableRow>
+								<TableCell class="whitespace-normal">{formatearFecha(pago.fecha)}</TableCell>
+								<TableCell class="whitespace-normal">{formatearDinero(pago.monto)}</TableCell>
+								<TableCell class="whitespace-normal">{etiquetaMetodo(pago.metodo)}</TableCell>
+								<TableCell class="whitespace-normal">{pago.referencia || '—'}</TableCell>
 								{#if cotizacion.estado !== 'PAGADA'}
-									<td>
-										<button type="button" class="btn btn-danger btn-small" onclick={() => pedirEliminar(pago.id)}>
+									<TableCell class="whitespace-normal">
+										<Button type="button" variant="destructive" size="sm" onclick={() => pedirEliminar(pago.id)}>
 											Eliminar
-										</button>
-									</td>
+										</Button>
+									</TableCell>
 								{/if}
-							</tr>
+							</TableRow>
 						{/each}
 					{/if}
-				</tbody>
-			</table>
-		</div>
+				</TableBody>
+			</Table>
+		</CardContent>
 		<div class="summary">
 			<p>Total: <span>{formatearDinero(cotizacion.total)}</span></p>
 			<p>Pagado: <span>{formatearDinero(data.resumen.pagado)}</span></p>
@@ -213,45 +260,47 @@
 				</span>
 			</p>
 		</div>
-	</section>
+	</Card>
 
-	<section class="card card-pad">
-		<h2 class="section-title">Historial</h2>
-		{#if data.historial.length === 0}
-			<p class="page-lead">Sin cambios de estado.</p>
-		{:else}
-			<ol class="timeline">
-				{#each data.historial as entrada (entrada.id)}
-					<li>
-						<p>
-							{#if entrada.estadoAnterior}
-								{etiquetaEstado(entrada.estadoAnterior)} → {etiquetaEstado(entrada.estadoNuevo)}
-							{:else}
-								Alta como {etiquetaEstado(entrada.estadoNuevo)}
+	<Card>
+		<CardHeader>
+			<CardTitle><h2 class="section-title">Historial</h2></CardTitle>
+		</CardHeader>
+		<CardContent>
+			{#if data.historial.length === 0}
+				<p class="page-lead">Sin cambios de estado.</p>
+			{:else}
+				<ol class="timeline">
+					{#each data.historial as entrada (entrada.id)}
+						<li>
+							<p>
+								{#if entrada.estadoAnterior}
+									{etiquetaEstado(entrada.estadoAnterior)} → {etiquetaEstado(entrada.estadoNuevo)}
+								{:else}
+									Alta como {etiquetaEstado(entrada.estadoNuevo)}
+								{/if}
+							</p>
+							<p class="muted">{formatearFechaHora(entrada.creadoEn)}</p>
+							{#if entrada.nota}
+								<p class="muted">{entrada.nota}</p>
 							{/if}
-						</p>
-						<p class="muted">{formatearFechaHora(entrada.creadoEn)}</p>
-						{#if entrada.nota}
-							<p class="muted">{entrada.nota}</p>
-						{/if}
-					</li>
-				{/each}
-			</ol>
-		{/if}
-	</section>
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		</CardContent>
+	</Card>
 </div>
 
-{#if showPago}
-	<div class="modal-root">
-		<button type="button" class="modal-dismiss" aria-label="Cerrar" onclick={() => (showPago = false)}></button>
-		<div class="modal" role="dialog" aria-modal="true">
-			<div class="modal-head">
-				<h2 class="section-title">Registrar pago</h2>
-				<button type="button" class="btn btn-ghost btn-small" onclick={() => (showPago = false)}>Cerrar</button>
-			</div>
-			{#if form?.accion === 'registrarPago' && form?.error}
-				<p class="notice notice-error">{form.error}</p>
-			{/if}
+<Dialog bind:open={showPago} onOpenChange={alCambiarPago}>
+	<DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+		<DialogHeader>
+			<DialogTitle><h2 id="titulo-pago" class="section-title">Registrar pago</h2></DialogTitle>
+		</DialogHeader>
+		{#if form?.accion === 'registrarPago' && form?.error}
+			<p class="notice notice-error">{form.error}</p>
+		{/if}
+		{#if showPago}
 			<form
 				method="POST"
 				action="?/registrarPago"
@@ -265,9 +314,9 @@
 					};
 				}}
 			>
-				<label class="label" for="pago-monto">
-					Monto (MXN)
-					<input
+				<div class="grid gap-2">
+					<Label for="pago-monto">Monto (MXN)</Label>
+					<Input
 						id="pago-monto"
 						name="monto"
 						type="number"
@@ -276,61 +325,64 @@
 						inputmode="decimal"
 						placeholder="0.00"
 						required
-						class="control"
 					/>
-				</label>
-				<label class="label" for="pago-fecha">
-					Fecha
-					<input id="pago-fecha" name="fecha" type="date" required value={hoy()} class="control" />
-				</label>
-				<label class="label" for="pago-metodo">
-					Método
-					<select id="pago-metodo" name="metodo" required class="control">
-						{#each METODOS_PAGO as metodo (metodo.value)}
-							<option value={metodo.value}>{metodo.label}</option>
-						{/each}
-					</select>
-				</label>
-				<label class="label" for="pago-referencia">
-					Referencia
-					<input id="pago-referencia" name="referencia" class="control" />
-				</label>
-				<button type="submit" class="btn btn-primary" disabled={enviandoPago}>
+				</div>
+				<div class="grid gap-2">
+					<Label for="pago-fecha">Fecha</Label>
+					<Input id="pago-fecha" name="fecha" type="date" required value={hoy()} />
+				</div>
+				<div class="grid gap-2">
+					<Label for="pago-metodo">Método</Label>
+					<Select type="single" name="metodo" required bind:value={metodoPago}>
+						<SelectTrigger id="pago-metodo" class="w-full">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{#each METODOS_PAGO as metodo (metodo.value)}
+								<SelectItem value={metodo.value} label={metodo.label}>{metodo.label}</SelectItem>
+							{/each}
+						</SelectContent>
+					</Select>
+				</div>
+				<div class="grid gap-2">
+					<Label for="pago-referencia">Referencia</Label>
+					<Input id="pago-referencia" name="referencia" />
+				</div>
+				<Button type="submit" disabled={enviandoPago}>
 					{enviandoPago ? 'Guardando…' : 'Guardar pago'}
-				</button>
+				</Button>
 			</form>
-		</div>
-	</div>
-{/if}
+		{/if}
+	</DialogContent>
+</Dialog>
 
-{#if confirmDelete}
-	<div class="modal-root modal-front">
-		<button type="button" class="modal-dismiss" aria-label="Cerrar" onclick={() => (confirmDelete = false)}></button>
-		<div class="modal" role="dialog" aria-modal="true">
-			<h2 class="section-title">Eliminar pago</h2>
-			<p class="page-lead">Esta acción quita el pago y recalcula el saldo pendiente.</p>
-			{#if form?.accion === 'eliminarPago' && form?.error}
-				<p class="notice notice-error">{form.error}</p>
-			{/if}
-			<form
-				method="POST"
-				action="?/eliminarPago"
-				class="form-actions"
-				use:enhance={() => {
-					enviandoPago = true;
-					return async ({ result, update }) => {
-						await update();
-						enviandoPago = false;
-						if (result.type === 'success') confirmDelete = false;
-					};
-				}}
-			>
-				<input type="hidden" name="pagoId" value={pagoId} />
-				<button type="button" class="btn btn-ghost" onclick={() => (confirmDelete = false)}>Cancelar</button>
-				<button type="submit" class="btn btn-danger" disabled={enviandoPago}>
-					{enviandoPago ? 'Eliminando…' : 'Eliminar pago'}
-				</button>
-			</form>
-		</div>
-	</div>
-{/if}
+<Dialog bind:open={confirmDelete} onOpenChange={alCambiarEliminar}>
+	<DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+		<DialogHeader>
+			<DialogTitle><h2 id="titulo-eliminar-pago" class="section-title">Eliminar pago</h2></DialogTitle>
+		</DialogHeader>
+		<p class="page-lead">Esta acción quita el pago y recalcula el saldo pendiente.</p>
+		{#if form?.accion === 'eliminarPago' && form?.error}
+			<p class="notice notice-error">{form.error}</p>
+		{/if}
+		<form
+			method="POST"
+			action="?/eliminarPago"
+			class="form-actions"
+			use:enhance={() => {
+				enviandoPago = true;
+				return async ({ result, update }) => {
+					await update();
+					enviandoPago = false;
+					if (result.type === 'success') confirmDelete = false;
+				};
+			}}
+		>
+			<input type="hidden" name="pagoId" value={pagoId} />
+			<Button type="button" variant="outline" onclick={() => (confirmDelete = false)}>Cancelar</Button>
+			<Button type="submit" variant="destructive" disabled={enviandoPago}>
+				{enviandoPago ? 'Eliminando…' : 'Eliminar pago'}
+			</Button>
+		</form>
+	</DialogContent>
+</Dialog>

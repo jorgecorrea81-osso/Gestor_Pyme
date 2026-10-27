@@ -2,6 +2,17 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { etiquetaEstado, formatearDinero, formatearFecha } from '#lib/formato';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
+	import {
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow
+	} from '#lib/components/ui/table/index.js';
 
 	let { data, form } = $props();
 
@@ -25,9 +36,12 @@
 		<a class="link back-link" href={resolve('/clientes')}>Volver al listado</a>
 		<div class="actions">
 			<h1 class="page-title">{cliente.nombre}</h1>
-			<span class={cliente.activo ? 'badge badge-activo' : 'badge badge-inactivo'}>
+			<Badge
+				variant="outline"
+				class={cliente.activo ? 'badge badge-activo' : 'badge badge-inactivo'}
+			>
 				{cliente.activo ? 'Activo' : 'Inactivo'}
-			</span>
+			</Badge>
 		</div>
 		{#if cliente.empresa}
 			<p class="page-lead">{cliente.empresa}</p>
@@ -36,15 +50,18 @@
 
 	<div class="kpi-grid kpi-grid-3">
 		{#each kpis as kpi (kpi.etiqueta)}
-			<article class="card kpi">
+			<Card class="kpi">
 				<p class="kpi-label">{kpi.etiqueta}</p>
 				<p class="kpi-value">{formatearDinero(kpi.valor)}</p>
-			</article>
+			</Card>
 		{/each}
 	</div>
 
-	<section class="card card-pad">
-		<h2 class="section-title">Datos del cliente</h2>
+	<Card>
+		<CardHeader>
+			<CardTitle><h2 class="section-title">Datos del cliente</h2></CardTitle>
+		</CardHeader>
+		<CardContent>
 		<dl class="meta meta-2">
 			<div>
 				<dt>RFC</dt>
@@ -71,53 +88,57 @@
 				<dd>{cliente.notas || '—'}</dd>
 			</div>
 		</dl>
-	</section>
+		</CardContent>
+	</Card>
 
-	<section class="card">
-		<div class="card-head">
-			<h2 class="section-title">Cotizaciones</h2>
-		</div>
-		<div class="table-wrap">
-			<table class="data">
-				<thead>
-					<tr>
-						<th>Número</th>
-						<th>Estado</th>
-						<th>Fecha</th>
-						<th>Vencimiento</th>
-						<th>Total</th>
-						<th>Cobrado</th>
-					</tr>
-				</thead>
-				<tbody>
+	<Card>
+		<CardHeader class="border-b">
+			<CardTitle><h2 class="section-title">Cotizaciones</h2></CardTitle>
+		</CardHeader>
+		<CardContent class="px-0">
+			<Table class="min-w-[40rem]">
+				<TableHeader>
+					<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+						<TableHead class="text-[var(--color-primary-dark)]">Número</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Estado</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Fecha</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Vencimiento</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Total</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Cobrado</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
 					{#if data.cotizaciones.length === 0}
-						<tr>
-							<td class="empty" colspan="6">Este cliente no tiene cotizaciones.</td>
-						</tr>
+						<TableRow>
+							<TableCell class="empty whitespace-normal" colspan={6}>Este cliente no tiene cotizaciones.</TableCell>
+						</TableRow>
 					{:else}
 						{#each data.cotizaciones as cotizacion (cotizacion.id)}
-							<tr>
-								<td>
+							<TableRow>
+								<TableCell class="whitespace-normal">
 									<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
 										{cotizacion.numero}
 									</a>
-								</td>
-								<td>{etiquetaEstado(cotizacion.estado)}</td>
-								<td>{formatearFecha(cotizacion.fecha)}</td>
-								<td>{formatearFecha(cotizacion.vencimiento)}</td>
-								<td>{formatearDinero(cotizacion.total)}</td>
-								<td>{formatearDinero(cotizacion.pagado)}</td>
-							</tr>
+								</TableCell>
+								<TableCell class="whitespace-normal">{etiquetaEstado(cotizacion.estado)}</TableCell>
+								<TableCell class="whitespace-normal">{formatearFecha(cotizacion.fecha)}</TableCell>
+								<TableCell class="whitespace-normal">{formatearFecha(cotizacion.vencimiento)}</TableCell>
+								<TableCell class="whitespace-normal">{formatearDinero(cotizacion.total)}</TableCell>
+								<TableCell class="whitespace-normal">{formatearDinero(cotizacion.pagado)}</TableCell>
+							</TableRow>
 						{/each}
 					{/if}
-				</tbody>
-			</table>
-		</div>
-	</section>
+				</TableBody>
+			</Table>
+		</CardContent>
+	</Card>
 
 	{#if cliente.activo}
-		<section class="card card-pad">
-			<h2 class="section-title">Desactivar cliente</h2>
+		<Card>
+			<CardHeader>
+				<CardTitle><h2 class="section-title">Desactivar cliente</h2></CardTitle>
+			</CardHeader>
+			<CardContent>
 			<p class="page-lead">El cliente deja de mostrarse en el listado. Sus cotizaciones se conservan.</p>
 			{#if form?.errors?.form}
 				<p class="notice notice-error">{form.errors.form}</p>
@@ -130,8 +151,9 @@
 					if (!confirm('¿Desactivar este cliente? Dejará de aparecer en el listado.')) cancel();
 				}}
 			>
-				<button type="submit" class="btn btn-danger">Desactivar cliente</button>
+				<Button type="submit" variant="destructive">Desactivar cliente</Button>
 			</form>
-		</section>
+			</CardContent>
+		</Card>
 	{/if}
 </div>

@@ -4,6 +4,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import { page } from '$app/state';
 	import { ClerkProvider, SignOutButton } from 'svelte-clerk';
+	import { Button } from '#lib/components/ui/button/index.js';
 
 	let { children, data } = $props();
 
@@ -90,8 +91,18 @@
 							<img src={data.user.imageUrl} alt="" class="avatar" />
 							<span class="user-name">{nombre}</span>
 						{/if}
-						<SignOutButton redirectUrl="/sign-in" class="btn btn-ghost btn-small">
-							Cerrar sesión
+						<SignOutButton redirectUrl="/sign-in" asChild>
+							{#snippet children({ signOut })}
+								<Button
+									variant="outline"
+									size="sm"
+									type="button"
+									onclick={signOut}
+									class="border-white bg-transparent text-white hover:border-primary hover:bg-primary hover:text-white"
+								>
+									Cerrar sesión
+								</Button>
+							{/snippet}
 						</SignOutButton>
 					</div>
 				</header>

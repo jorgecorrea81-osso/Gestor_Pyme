@@ -1,6 +1,13 @@
 <script>
-import { PUBLIC_CLERK_PUBLISHABLE_KEY } from '$app/env/public';
+	import { PUBLIC_CLERK_PUBLISHABLE_KEY } from '$app/env/public';
 	import { SignIn } from 'svelte-clerk';
+	import {
+		Card,
+		CardContent,
+		CardDescription,
+		CardHeader,
+		CardTitle
+	} from '#lib/components/ui/card/index.js';
 
 	const publishableKey = PUBLIC_CLERK_PUBLISHABLE_KEY;
 </script>
@@ -10,12 +17,13 @@ import { PUBLIC_CLERK_PUBLISHABLE_KEY } from '$app/env/public';
 </svelte:head>
 
 <div class="auth">
-	<div class="auth-panel">
-		<div class="auth-copy">
+	<Card class="w-full max-w-md bg-card text-card-foreground shadow-none">
+		<CardHeader class="items-center text-center">
 			<p class="auth-kicker">GestorPyme</p>
-			<h1 class="page-title">Inicia sesión</h1>
-			<p class="page-lead">Usa tu cuenta de Google para entrar al despacho.</p>
-		</div>
+			<CardTitle><h1 class="m-0 text-2xl font-medium">Inicia sesión</h1></CardTitle>
+			<CardDescription class="text-base">Usa tu cuenta de Google para entrar al despacho.</CardDescription>
+		</CardHeader>
+		<CardContent>
 		{#if publishableKey}
 			<SignIn
 				forceRedirectUrl="/dashboard"
@@ -55,5 +63,6 @@ import { PUBLIC_CLERK_PUBLISHABLE_KEY } from '$app/env/public';
 				<code>.env</code>. En el dashboard de Clerk activa Google como método de inicio de sesión.
 			</p>
 		{/if}
-	</div>
+		</CardContent>
+	</Card>
 </div>

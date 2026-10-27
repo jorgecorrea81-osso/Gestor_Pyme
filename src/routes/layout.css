@@ -1,4 +1,7 @@
 @import 'tailwindcss';
+@import '../../node_modules/shadcn-svelte/dist/tailwind.css';
+@import '../../node_modules/tw-animate-css/dist/tw-animate.css';
+@import '../lib/components/ui/styles.css';
 
 /*
   Ajusta aquí la presentación de todo el CRM.

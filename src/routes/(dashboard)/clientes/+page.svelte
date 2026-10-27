@@ -3,6 +3,20 @@
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatearFecha } from '#lib/formato';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Dialog, DialogContent, DialogHeader, DialogTitle } from '#lib/components/ui/dialog/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import {
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow
+	} from '#lib/components/ui/table/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
 
 	let { data, form } = $props();
 
@@ -80,6 +94,15 @@
 		showModal = false;
 	}
 
+	/** @param {boolean} abierto */
+	function alCambiarDialogo(abierto) {
+		if (!abierto && enviando) {
+			showModal = true;
+			return;
+		}
+		showModal = abierto;
+	}
+
 	/** @param {string} campo */
 	function errorCampo(campo) {
 		if (!form?.errors || form.accion !== modo) return '';
@@ -97,20 +120,19 @@
 			<h1 class="page-title">Clientes</h1>
 			<p class="page-lead">Clientes activos del despacho.</p>
 		</div>
-		<button type="button" class="btn btn-primary" onclick={abrirCrear}>Nuevo cliente</button>
+		<Button type="button" onclick={abrirCrear}>Nuevo cliente</Button>
 	</div>
 
 	{#if form?.flash}
 		<p class="notice notice-ok">{form.flash}</p>
 	{/if}
 
-	<div class="card">
+	<Card>
 		<div class="filters">
-			<label class="label" for="buscar-cliente">
-				Buscar
-				<input
+			<div class="grid gap-2">
+				<Label for="buscar-cliente">Buscar</Label>
+				<Input
 					id="buscar-cliente"
-					class="control"
 					placeholder="Nombre, RFC o empresa"
 					value={busqueda}
 					oninput={(event) => {
@@ -118,103 +140,101 @@
 						pagina = 1;
 					}}
 				/>
-			</label>
+			</div>
 		</div>
 
-		<div class="table-wrap">
-			<table class="data">
-				<thead>
-					<tr>
-						<th>Nombre</th>
-						<th>Empresa</th>
-						<th>RFC</th>
-						<th>Correo</th>
-						<th>Teléfono</th>
-						<th>Fecha de alta</th>
-						<th>Acciones</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#if visibles.length === 0}
-						<tr>
-							<td class="empty" colspan="7">
-								{data.clientes.length === 0
-									? 'Todavía no hay clientes activos.'
-									: 'Ningún cliente coincide con la búsqueda.'}
-							</td>
-						</tr>
-					{:else}
-						{#each visibles as cliente (cliente.id)}
-							<tr>
-								<td>
-									<a class="link" href={resolve('/clientes/[id]', { id: cliente.id })}>
-										{cliente.nombre}
-									</a>
-								</td>
-								<td>{cliente.empresa || '—'}</td>
-								<td>{cliente.rfc || '—'}</td>
-								<td>{cliente.correo}</td>
-								<td>{cliente.telefono || '—'}</td>
-								<td>{formatearFecha(cliente.creadoEn)}</td>
-								<td>
-									<div class="actions">
-										<a class="btn btn-ghost btn-small" href={resolve('/clientes/[id]', { id: cliente.id })}>
-											Ver
-										</a>
-										<button
-											type="button"
-											class="btn btn-ghost btn-small"
-											disabled={!cliente.activo}
-											onclick={() => abrirEditar(cliente)}
-										>
-											Editar
-										</button>
-									</div>
-								</td>
-							</tr>
-						{/each}
-					{/if}
-				</tbody>
-			</table>
-		</div>
+		<Table class="min-w-[52rem]">
+			<TableHeader>
+				<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+					<TableHead class="text-[var(--color-primary-dark)]">Nombre</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Empresa</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">RFC</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Correo</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Teléfono</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Fecha de alta</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Acciones</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{#if visibles.length === 0}
+					<TableRow>
+						<TableCell class="empty whitespace-normal" colspan={7}>
+							{data.clientes.length === 0
+								? 'Todavía no hay clientes activos.'
+								: 'Ningún cliente coincide con la búsqueda.'}
+						</TableCell>
+					</TableRow>
+				{:else}
+					{#each visibles as cliente (cliente.id)}
+						<TableRow>
+							<TableCell class="whitespace-normal">
+								<a class="link" href={resolve('/clientes/[id]', { id: cliente.id })}>
+									{cliente.nombre}
+								</a>
+							</TableCell>
+							<TableCell class="whitespace-normal">{cliente.empresa || '—'}</TableCell>
+							<TableCell class="whitespace-normal">{cliente.rfc || '—'}</TableCell>
+							<TableCell class="whitespace-normal">{cliente.correo}</TableCell>
+							<TableCell class="whitespace-normal">{cliente.telefono || '—'}</TableCell>
+							<TableCell class="whitespace-normal">{formatearFecha(cliente.creadoEn)}</TableCell>
+							<TableCell class="whitespace-normal">
+								<div class="actions">
+									<Button variant="outline" size="sm" href={resolve('/clientes/[id]', { id: cliente.id })}>
+										Ver
+									</Button>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={!cliente.activo}
+										onclick={() => abrirEditar(cliente)}
+									>
+										Editar
+									</Button>
+								</div>
+							</TableCell>
+						</TableRow>
+					{/each}
+				{/if}
+			</TableBody>
+		</Table>
 
 		{#if filtrados.length > 0}
 			<div class="pager">
 				<p class="muted">{desde}–{hasta} de {filtrados.length}</p>
 				<div class="pager-actions">
-					<button
+					<Button
 						type="button"
-						class="btn btn-ghost btn-small"
+						variant="outline"
+						size="sm"
 						disabled={paginaSegura <= 1}
 						onclick={() => (pagina = paginaSegura - 1)}
 					>
 						Anterior
-					</button>
+					</Button>
 					<span class="muted">Página {paginaSegura} de {totalPaginas}</span>
-					<button
+					<Button
 						type="button"
-						class="btn btn-ghost btn-small"
+						variant="outline"
+						size="sm"
 						disabled={paginaSegura >= totalPaginas}
 						onclick={() => (pagina = paginaSegura + 1)}
 					>
 						Siguiente
-					</button>
+					</Button>
 				</div>
 			</div>
 		{/if}
-	</div>
+	</Card>
 </div>
 
-{#if showModal}
-	<div class="modal-root">
-		<button type="button" class="modal-dismiss" aria-label="Cerrar" onclick={cerrarModal}></button>
-		<div class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-cliente">
-			<div class="modal-head">
-				<h2 id="titulo-cliente" class="section-title">
-					{modo === 'editar' ? 'Editar cliente' : 'Nuevo cliente'}
-				</h2>
-				<button type="button" class="btn btn-ghost btn-small" onclick={cerrarModal}>Cerrar</button>
-			</div>
+<Dialog bind:open={showModal} onOpenChange={alCambiarDialogo}>
+	<DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+		<DialogHeader>
+			<DialogTitle id="titulo-cliente">
+				{modo === 'editar' ? 'Editar cliente' : 'Nuevo cliente'}
+			</DialogTitle>
+		</DialogHeader>
 
 			{#if errorCampo('form')}
 				<p class="notice notice-error">{errorCampo('form')}</p>
@@ -241,76 +261,76 @@
 					<input type="hidden" name="id" value={borrador.id} />
 				{/if}
 
-				<label class="label" for="cliente-nombre">
-					Nombre
-					<input
+				<div class="grid gap-2">
+					<Label for="cliente-nombre">Nombre</Label>
+					<Input
 						id="cliente-nombre"
 						name="nombre"
 						required
 						bind:value={borrador.nombre}
-						class="control {errorCampo('nombre') ? 'is-invalid' : ''}"
+						aria-invalid={errorCampo('nombre') ? true : undefined}
 					/>
 					{#if errorCampo('nombre')}
 						<span class="field-error">{errorCampo('nombre')}</span>
 					{/if}
-				</label>
+				</div>
 
-				<label class="label" for="cliente-empresa">
-					Empresa
-					<input id="cliente-empresa" name="empresa" bind:value={borrador.empresa} class="control" />
-				</label>
+				<div class="grid gap-2">
+					<Label for="cliente-empresa">Empresa</Label>
+					<Input id="cliente-empresa" name="empresa" bind:value={borrador.empresa} />
+				</div>
 
-				<label class="label" for="cliente-rfc">
-					RFC
-					<input
+				<div class="grid gap-2">
+					<Label for="cliente-rfc">RFC</Label>
+					<Input
 						id="cliente-rfc"
 						name="rfc"
 						maxlength="13"
 						bind:value={borrador.rfc}
-						class="control control-upper {errorCampo('rfc') ? 'is-invalid' : ''}"
+						class="uppercase"
+						aria-invalid={errorCampo('rfc') ? true : undefined}
 					/>
 					{#if errorCampo('rfc')}
 						<span class="field-error">{errorCampo('rfc')}</span>
 					{/if}
-				</label>
+				</div>
 
-				<label class="label" for="cliente-correo">
-					Correo
-					<input
+				<div class="grid gap-2">
+					<Label for="cliente-correo">Correo</Label>
+					<Input
 						id="cliente-correo"
 						name="correo"
 						type="email"
 						required
 						bind:value={borrador.correo}
-						class="control {errorCampo('correo') ? 'is-invalid' : ''}"
+						aria-invalid={errorCampo('correo') ? true : undefined}
 					/>
 					{#if errorCampo('correo')}
 						<span class="field-error">{errorCampo('correo')}</span>
 					{/if}
-				</label>
+				</div>
 
-				<label class="label" for="cliente-telefono">
-					Teléfono
-					<input id="cliente-telefono" name="telefono" bind:value={borrador.telefono} class="control" />
-				</label>
+				<div class="grid gap-2">
+					<Label for="cliente-telefono">Teléfono</Label>
+					<Input id="cliente-telefono" name="telefono" bind:value={borrador.telefono} />
+				</div>
 
-				<label class="label" for="cliente-direccion">
-					Dirección
-					<input id="cliente-direccion" name="direccion" bind:value={borrador.direccion} class="control" />
-				</label>
+				<div class="grid gap-2">
+					<Label for="cliente-direccion">Dirección</Label>
+					<Input id="cliente-direccion" name="direccion" bind:value={borrador.direccion} />
+				</div>
 
-				<label class="label" for="cliente-notas">
-					Notas
-					<textarea id="cliente-notas" name="notas" rows="3" bind:value={borrador.notas} class="control"></textarea>
-				</label>
+				<div class="grid gap-2">
+					<Label for="cliente-notas">Notas</Label>
+					<Textarea id="cliente-notas" name="notas" rows="3" bind:value={borrador.notas} />
+				</div>
 
 				<div class="form-actions">
-					<button type="button" class="btn btn-ghost" onclick={cerrarModal}>Cancelar</button>
-					<button type="submit" class="btn btn-primary" disabled={enviando}>
+					<Button type="button" variant="outline" onclick={cerrarModal}>Cancelar</Button>
+					<Button type="submit" disabled={enviando}>
 						{enviando ? 'Guardando…' : modo === 'editar' ? 'Guardar cambios' : 'Crear cliente'}
-					</button>
+					</Button>
 				</div>
 			</form>
-		</div>
-	</div>
-{/if}
+	</DialogContent>
+</Dialog>

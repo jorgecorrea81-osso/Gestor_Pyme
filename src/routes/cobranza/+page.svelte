@@ -2,6 +2,16 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatearDinero, formatearFecha } from '#lib/formato';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import {
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow
+	} from '#lib/components/ui/table/index.js';
 
 	let { data, form } = $props();
 
@@ -28,45 +38,45 @@
 		<p class="notice notice-ok">Recordatorio enviado para {form.numero}.</p>
 	{/if}
 
-	<div class="card table-wrap">
-		<table class="data">
-			<thead>
-				<tr>
-					<th>Cliente</th>
-					<th>Número</th>
-					<th>Fecha</th>
-					<th>Total</th>
-					<th>Pagado</th>
-					<th>Pendiente</th>
-					<th>Días</th>
-					<th></th>
-				</tr>
-			</thead>
-			<tbody>
+	<Card>
+		<Table class="min-w-[52rem]">
+			<TableHeader>
+				<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+					<TableHead class="text-[var(--color-primary-dark)]">Cliente</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Número</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Fecha</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Total</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Pagado</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Pendiente</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Días</TableHead>
+					<TableHead></TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
 				{#if data.cartera.length === 0}
-					<tr>
-						<td class="empty" colspan="8">No hay saldos pendientes.</td>
-					</tr>
+					<TableRow>
+						<TableCell class="empty whitespace-normal" colspan={8}>No hay saldos pendientes.</TableCell>
+					</TableRow>
 				{:else}
 					{#each data.cartera as cotizacion (cotizacion.id)}
-						<tr class={cotizacion.dias > 30 ? 'row-vencida' : cotizacion.dias > 15 ? 'row-alerta' : ''}>
-							<td>
+						<TableRow class={cotizacion.dias > 30 ? 'row-vencida' : cotizacion.dias > 15 ? 'row-alerta' : ''}>
+							<TableCell class="whitespace-normal">
 								<div>{cotizacion.cliente.nombre}</div>
 								{#if cotizacion.cliente.empresa}
 									<div class="muted">{cotizacion.cliente.empresa}</div>
 								{/if}
-							</td>
-							<td>
+							</TableCell>
+							<TableCell class="whitespace-normal">
 								<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
 									{cotizacion.numero}
 								</a>
-							</td>
-							<td>{formatearFecha(cotizacion.fecha)}</td>
-							<td>{formatearDinero(cotizacion.total)}</td>
-							<td>{formatearDinero(cotizacion.pagado)}</td>
-							<td>{formatearDinero(cotizacion.saldoPendiente)}</td>
-							<td>{cotizacion.dias}</td>
-							<td>
+							</TableCell>
+							<TableCell class="whitespace-normal">{formatearFecha(cotizacion.fecha)}</TableCell>
+							<TableCell class="whitespace-normal">{formatearDinero(cotizacion.total)}</TableCell>
+							<TableCell class="whitespace-normal">{formatearDinero(cotizacion.pagado)}</TableCell>
+							<TableCell class="whitespace-normal">{formatearDinero(cotizacion.saldoPendiente)}</TableCell>
+							<TableCell class="whitespace-normal">{cotizacion.dias}</TableCell>
+							<TableCell class="whitespace-normal">
 								<form
 									method="POST"
 									action="?/enviarRecordatorio"
@@ -79,15 +89,15 @@
 									}}
 								>
 									<input type="hidden" name="id" value={cotizacion.id} />
-									<button type="submit" class="btn btn-ghost btn-small" disabled={enviandoId === cotizacion.id}>
+									<Button type="submit" variant="outline" size="sm" disabled={enviandoId === cotizacion.id}>
 										{enviandoId === cotizacion.id ? 'Enviando…' : 'Enviar recordatorio'}
-									</button>
+									</Button>
 								</form>
-							</td>
-						</tr>
+							</TableCell>
+						</TableRow>
 					{/each}
 				{/if}
-			</tbody>
-		</table>
-	</div>
+			</TableBody>
+		</Table>
+	</Card>
 </div>

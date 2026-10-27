@@ -1,6 +1,25 @@
 <script>
 	import { resolve } from '$app/paths';
 	import { claseEstado, etiquetaEstado, formatearDinero, formatearFecha } from '#lib/formato';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import {
+		Select,
+		SelectContent,
+		SelectItem,
+		SelectTrigger,
+		SelectValue
+	} from '#lib/components/ui/select/index.js';
+	import {
+		Table,
+		TableBody,
+		TableCell,
+		TableHead,
+		TableHeader,
+		TableRow
+	} from '#lib/components/ui/table/index.js';
 
 	let { data } = $props();
 
@@ -37,79 +56,104 @@
 			<h1 class="page-title">Cotizaciones</h1>
 			<p class="page-lead">Presupuestos del despacho y su estado.</p>
 		</div>
-		<a href={resolve('/cotizaciones/nueva')} class="btn btn-primary">Nueva cotización</a>
+		<Button href={resolve('/cotizaciones/nueva')}>Nueva cotización</Button>
 	</div>
 
-	<div class="card">
+	<Card>
 		<div class="filters filters-2">
-			<label class="label" for="filtro-estado">
-				Estado
-				<select id="filtro-estado" class="control" bind:value={filtroEstado}>
-					<option value="">Todos</option>
-					{#each estados as estado (estado)}
-						<option value={estado}>{etiquetaEstado(estado)}</option>
-					{/each}
-				</select>
-			</label>
-			<label class="label" for="filtro-cliente">
-				Cliente
-				<select id="filtro-cliente" class="control" bind:value={filtroCliente}>
-					<option value="">Todos</option>
-					{#each clientes as cliente (cliente.id)}
-						<option value={cliente.id}>
-							{cliente.nombre}{cliente.empresa ? ` · ${cliente.empresa}` : ''}
-						</option>
-					{/each}
-				</select>
-			</label>
+			<div class="grid gap-2">
+				<Label for="filtro-estado">Estado</Label>
+				<Select
+					type="single"
+					value={filtroEstado || 'todos'}
+					onValueChange={(valor) => {
+						filtroEstado = !valor || valor === 'todos' ? '' : valor;
+					}}
+				>
+					<SelectTrigger id="filtro-estado" class="w-full">
+						<SelectValue placeholder="Todos" />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="todos" label="Todos">Todos</SelectItem>
+						{#each estados as estado (estado)}
+							<SelectItem value={estado} label={etiquetaEstado(estado)}>{etiquetaEstado(estado)}</SelectItem>
+						{/each}
+					</SelectContent>
+				</Select>
+			</div>
+			<div class="grid gap-2">
+				<Label for="filtro-cliente">Cliente</Label>
+				<Select
+					type="single"
+					value={filtroCliente || 'todos'}
+					onValueChange={(valor) => {
+						filtroCliente = !valor || valor === 'todos' ? '' : valor;
+					}}
+				>
+					<SelectTrigger id="filtro-cliente" class="w-full">
+						<SelectValue placeholder="Todos" />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="todos" label="Todos">Todos</SelectItem>
+						{#each clientes as cliente (cliente.id)}
+							<SelectItem
+								value={cliente.id}
+								label="{cliente.nombre}{cliente.empresa ? ` · ${cliente.empresa}` : ''}"
+							>
+								{cliente.nombre}{cliente.empresa ? ` · ${cliente.empresa}` : ''}
+							</SelectItem>
+						{/each}
+					</SelectContent>
+				</Select>
+			</div>
 		</div>
 
-		<div class="table-wrap">
-			<table class="data">
-				<thead>
-					<tr>
-						<th>Número</th>
-						<th>Cliente</th>
-						<th>Fecha</th>
-						<th>Vencimiento</th>
-						<th>Total</th>
-						<th>Estado</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#if filtradas.length === 0}
-						<tr>
-							<td class="empty" colspan="6">
-								{data.cotizaciones.length === 0
-									? 'Todavía no hay cotizaciones.'
-									: 'Ninguna cotización coincide con los filtros.'}
-							</td>
-						</tr>
-					{:else}
-						{#each filtradas as cotizacion (cotizacion.id)}
-							<tr>
-								<td>
-									<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
-										{cotizacion.numero}
-									</a>
-								</td>
-								<td>
-									<div>{cotizacion.cliente.nombre}</div>
-									{#if cotizacion.cliente.empresa}
-										<div class="muted">{cotizacion.cliente.empresa}</div>
-									{/if}
-								</td>
-								<td>{formatearFecha(cotizacion.fecha)}</td>
-								<td>{formatearFecha(cotizacion.vencimiento)}</td>
-								<td>{formatearDinero(cotizacion.total)}</td>
-								<td>
-									<span class={claseEstado(cotizacion.estado)}>{etiquetaEstado(cotizacion.estado)}</span>
-								</td>
-							</tr>
-						{/each}
-					{/if}
-				</tbody>
-			</table>
-		</div>
-	</div>
+		<Table class="min-w-[48rem]">
+			<TableHeader>
+				<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+					<TableHead class="text-[var(--color-primary-dark)]">Número</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Cliente</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Fecha</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Vencimiento</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Total</TableHead>
+					<TableHead class="text-[var(--color-primary-dark)]">Estado</TableHead>
+				</TableRow>
+			</TableHeader>
+			<TableBody>
+				{#if filtradas.length === 0}
+					<TableRow>
+						<TableCell class="empty whitespace-normal" colspan={6}>
+							{data.cotizaciones.length === 0
+								? 'Todavía no hay cotizaciones.'
+								: 'Ninguna cotización coincide con los filtros.'}
+						</TableCell>
+					</TableRow>
+				{:else}
+					{#each filtradas as cotizacion (cotizacion.id)}
+						<TableRow>
+							<TableCell class="whitespace-normal">
+								<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
+									{cotizacion.numero}
+								</a>
+							</TableCell>
+							<TableCell class="whitespace-normal">
+								<div>{cotizacion.cliente.nombre}</div>
+								{#if cotizacion.cliente.empresa}
+									<div class="muted">{cotizacion.cliente.empresa}</div>
+								{/if}
+							</TableCell>
+							<TableCell class="whitespace-normal">{formatearFecha(cotizacion.fecha)}</TableCell>
+							<TableCell class="whitespace-normal">{formatearFecha(cotizacion.vencimiento)}</TableCell>
+							<TableCell class="whitespace-normal">{formatearDinero(cotizacion.total)}</TableCell>
+							<TableCell class="whitespace-normal">
+								<Badge variant="outline" class={claseEstado(cotizacion.estado)}>
+									{etiquetaEstado(cotizacion.estado)}
+								</Badge>
+							</TableCell>
+						</TableRow>
+					{/each}
+				{/if}
+			</TableBody>
+		</Table>
+	</Card>
 </div>
