@@ -65,7 +65,10 @@
 		<div class="shell">
 			<aside class="sidebar">
 				<div class="brand">
-					<p class="brand-kicker">Despacho</p>
+					<p class="brand-kicker">
+						<img class="brand-mark" src="/oso-blanco.png" alt="" width="20" height="20" />
+						Despacho
+					</p>
 					<p class="brand-name">GestorPyme</p>
 				</div>
 				<nav class="nav">
