@@ -68,8 +68,13 @@
 				{/if}
 			</p>
 		</div>
-		{#if data.transiciones.length > 0}
+		{#if cotizacion.estado === 'BORRADOR' || data.transiciones.length > 0}
 			<div class="actions">
+				{#if cotizacion.estado === 'BORRADOR'}
+					<a class="btn btn-ghost" href={resolve('/cotizaciones/[id]/editar', { id: cotizacion.id })}>
+						Editar borrador
+					</a>
+				{/if}
 				{#each data.transiciones as destino (destino)}
 					<form method="POST" action="?/cambiarEstado" use:enhance>
 						<input type="hidden" name="estado" value={destino} />
