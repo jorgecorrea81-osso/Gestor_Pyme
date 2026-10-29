@@ -13,7 +13,7 @@ export async function load({ depends }) {
 		include: {
 			cotizaciones: {
 				where: { estado: { in: ESTADOS_CUENTA } },
-				include: { pagos: true }
+				include: { aplicaciones: true }
 			}
 		}
 	});

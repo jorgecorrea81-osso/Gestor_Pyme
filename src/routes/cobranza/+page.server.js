@@ -13,11 +13,56 @@ function diasTranscurridos(fecha) {
 	return Math.max(0, Math.round((inicioHoy - inicio) / 86400000));
 }
 
+/**
+ * Agrupa el saldo ya calculado de cada factura.
+ * Los seis mayores quedan sueltos y el resto entra en Otros.
+ * @param {{ saldoPendiente: number, cliente: { id: string, nombre: string } }[]} cartera
+ * @param {number} total
+ */
+function saldosPorCliente(cartera, total) {
+	/** @type {Map<string, { id: string, nombre: string, saldo: number }>} */
+	const grupos = new Map();
+	for (const fila of cartera) {
+		const actual = grupos.get(fila.cliente.id) ?? {
+			id: fila.cliente.id,
+			nombre: fila.cliente.nombre,
+			saldo: 0
+		};
+		actual.saldo += fila.saldoPendiente;
+		grupos.set(fila.cliente.id, actual);
+	}
+
+	const ordenados = [...grupos.values()]
+		.map((cliente) => ({ ...cliente, saldo: redondear(cliente.saldo) }))
+		.filter((cliente) => cliente.saldo > 0)
+		.sort((a, b) => b.saldo - a.saldo || a.nombre.localeCompare(b.nombre, 'es'));
+
+	const principales = ordenados.slice(0, 6);
+	const resto = ordenados.slice(6);
+	const segmentos = principales.map((cliente) => ({
+		clave: cliente.id,
+		nombre: cliente.nombre,
+		saldo: cliente.saldo,
+		clienteIds: [cliente.id]
+	}));
+
+	if (resto.length > 0) {
+		segmentos.push({
+			clave: 'otros',
+			nombre: 'Otros',
+			saldo: redondear(total - principales.reduce((suma, cliente) => suma + cliente.saldo, 0)),
+			clienteIds: resto.map((cliente) => cliente.id)
+		});
+	}
+
+	return segmentos;
+}
+
 /** @type {import('./$types').PageServerLoad} */
 export async function load() {
 	const cotizaciones = await prisma.cotizacion.findMany({
 		where: { estado: { in: ESTADOS_CUENTA } },
-		include: { cliente: true, pagos: true }
+		include: { cliente: true, aplicaciones: true }
 	});
 
 	const cartera = cotizaciones
@@ -33,6 +78,7 @@ export async function load() {
 				saldoPendiente,
 				dias,
 				cliente: {
+					id: cotizacion.cliente.id,
 					nombre: cotizacion.cliente.nombre,
 					empresa: cotizacion.cliente.empresa
 				}
@@ -41,9 +87,12 @@ export async function load() {
 		.filter((cotizacion) => cotizacion.saldoPendiente > 0)
 		.sort((a, b) => b.dias - a.dias);
 
+	const carteraTotal = redondear(cartera.reduce((suma, cotizacion) => suma + cotizacion.saldoPendiente, 0));
+
 	return {
 		cartera,
-		carteraTotal: redondear(cartera.reduce((suma, cotizacion) => suma + cotizacion.saldoPendiente, 0))
+		carteraTotal,
+		saldos: saldosPorCliente(cartera, carteraTotal)
 	};
 }
 
@@ -53,7 +102,7 @@ export const actions = {
 		const id = String((await request.formData()).get('id') ?? '');
 		const cotizacion = await prisma.cotizacion.findUnique({
 			where: { id },
-			include: { cliente: true, pagos: true }
+			include: { cliente: true, aplicaciones: true }
 		});
 		if (!cotizacion || !ESTADOS_CUENTA.includes(cotizacion.estado)) {
 			return fail(400, { error: 'La cotización no está en cartera' });

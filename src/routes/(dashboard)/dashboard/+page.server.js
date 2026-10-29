@@ -1,5 +1,6 @@
 import { redondear } from '#lib/cotizacion';
 import { prisma } from '#lib/server/prisma';
+import { ESTADOS_CUENTA, desgloseSaldo } from '#lib/server/saldo';
 
 const ESTADOS = ['BORRADOR', 'ENVIADA', 'APROBADA', 'RECHAZADA', 'FACTURADA'];
 
@@ -21,8 +22,8 @@ export async function load() {
 			}),
 			prisma.pago.findMany({ where: { fecha: { gte: inicioMes } } }),
 			prisma.cotizacion.findMany({
-				where: { estado: { in: ['APROBADA', 'FACTURADA'] } },
-				include: { pagos: true, cliente: true }
+				where: { estado: { in: ESTADOS_CUENTA } },
+				include: { aplicaciones: true, cliente: true }
 			}),
 			prisma.cotizacion.count({
 				where: { estado: { in: ['ENVIADA', 'APROBADA', 'FACTURADA'] } }
@@ -46,8 +47,8 @@ export async function load() {
 	const totalCobrado = redondear(pagosMes.reduce((suma, pago) => suma + Number(pago.monto), 0));
 	const carteraPendiente = redondear(
 		cotsPendientes.reduce((suma, cotizacion) => {
-			const pagado = cotizacion.pagos.reduce((parcial, pago) => parcial + Number(pago.monto), 0);
-			return suma + (Number(cotizacion.total) - pagado);
+			const { saldoPendiente } = desgloseSaldo(cotizacion);
+			return saldoPendiente > 0 ? suma + saldoPendiente : suma;
 		}, 0)
 	);
 
@@ -75,8 +76,7 @@ export async function load() {
 	/** @type {Map<string, { id: string, nombre: string, empresa: string | null, pendiente: number }>} */
 	const pendientes = new Map();
 	for (const cotizacion of cotsPendientes) {
-		const pagado = cotizacion.pagos.reduce((parcial, pago) => parcial + Number(pago.monto), 0);
-		const pendiente = redondear(Number(cotizacion.total) - pagado);
+		const { saldoPendiente: pendiente } = desgloseSaldo(cotizacion);
 		if (pendiente <= 0) continue;
 		const actual = pendientes.get(cotizacion.clienteId) ?? {
 			id: cotizacion.cliente.id,

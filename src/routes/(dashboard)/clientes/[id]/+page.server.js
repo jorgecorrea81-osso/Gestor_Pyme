@@ -3,6 +3,7 @@ import { prisma } from '#lib/server/prisma';
 import {
 	ESTADOS_CUENTA,
 	avisoSaldoPendiente,
+	desgloseSaldo,
 	errorDesactivarConSaldo,
 	saldoPendienteCliente
 } from '#lib/server/saldo';
@@ -21,7 +22,7 @@ export async function load({ params }) {
 		include: {
 			cotizaciones: {
 				orderBy: { fecha: 'desc' },
-				include: { pagos: true }
+				include: { pagos: true, aplicaciones: true }
 			}
 		}
 	});
@@ -35,11 +36,12 @@ export async function load({ params }) {
 
 	const cotizaciones = cliente.cotizaciones.map((cotizacion) => {
 		const total = monto(cotizacion.total);
+		const cobradoEnFactura = desgloseSaldo(cotizacion).pagado;
 		const pagado = monto(cotizacion.pagos.reduce((suma, pago) => suma + Number(pago.monto), 0));
 
 		if (ESTADOS_FACTURADOS.has(cotizacion.estado)) {
 			facturado += total;
-			cobrado += pagado;
+			cobrado += cobradoEnFactura;
 		}
 
 		return {
@@ -89,7 +91,7 @@ export const actions = {
 				include: {
 					cotizaciones: {
 						where: { estado: { in: ESTADOS_CUENTA } },
-						include: { pagos: true }
+						include: { aplicaciones: true }
 					}
 				}
 			});

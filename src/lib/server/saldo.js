@@ -1,28 +1,30 @@
 import { redondear } from '#lib/cotizacion';
 import { formatearDinero } from '#lib/formato';
 
-/** Estados que generan cuenta por cobrar. Es el mismo criterio que Cobranza. */
-export const ESTADOS_CUENTA = ['APROBADA', 'FACTURADA'];
+/** Solo una factura genera cuenta por cobrar. */
+export const ESTADOS_CUENTA = ['FACTURADA'];
 
 /**
- * @param {{ total?: unknown, pagos?: { monto?: unknown }[] }} cotizacion
+ * Saldo de una factura: total menos lo aplicado.
+ * Un pago sin aplicación no reduce la cartera.
+ * @param {{ total?: unknown, aplicaciones?: { monto?: unknown }[] }} cotizacion
  */
 export function desgloseSaldo(cotizacion) {
 	const total = redondear(cotizacion.total);
 	const pagado = redondear(
-		(cotizacion.pagos ?? []).reduce((suma, pago) => suma + Number(pago.monto), 0)
+		(cotizacion.aplicaciones ?? []).reduce((suma, aplicacion) => suma + Number(aplicacion.monto), 0)
 	);
 	return {
 		total,
 		pagado,
-		saldoPendiente: redondear(total - pagado)
+		saldoPendiente: redondear(Math.max(0, total - pagado))
 	};
 }
 
 /**
- * Suma el saldo positivo de cada cotización APROBADA o FACTURADA.
- * Un saldo en cero no compensa el de otra cotización.
- * @param {{ estado?: string, total?: unknown, pagos?: { monto?: unknown }[] }[]} cotizaciones
+ * Suma el saldo positivo de cada factura.
+ * Una factura saldada no compensa el saldo de otra.
+ * @param {{ estado?: string, total?: unknown, aplicaciones?: { monto?: unknown }[] }[]} cotizaciones
  */
 export function saldoPendienteCliente(cotizaciones) {
 	return redondear(

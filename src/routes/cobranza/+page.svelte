@@ -2,8 +2,9 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatearDinero, formatearFecha } from '#lib/formato';
+	import GraficaSaldos from '#lib/components/GraficaSaldos.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Card, CardAction, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
 	import {
 		Table,
 		TableBody,
@@ -16,6 +17,14 @@
 	let { data, form } = $props();
 
 	let enviandoId = $state('');
+	let filtro = $state(/** @type {string | null} */ (null));
+
+	const segmentoActivo = $derived(data.saldos.find((segmento) => segmento.clave === filtro) ?? null);
+	const carteraVisible = $derived(
+		segmentoActivo
+			? data.cartera.filter((cotizacion) => segmentoActivo.clienteIds.includes(cotizacion.cliente.id))
+			: data.cartera
+	);
 </script>
 
 <svelte:head>
@@ -26,7 +35,7 @@
 	<div>
 		<h1 class="page-title">Cobranza</h1>
 		<p class="page-lead">
-			Cartera pendiente total:
+			Facturas sin pago o con pago parcial. Cartera pendiente total:
 			<span class="amount">{formatearDinero(data.carteraTotal)} MXN</span>
 		</p>
 	</div>
@@ -37,6 +46,31 @@
 	{#if form?.success}
 		<p class="notice notice-ok">Recordatorio enviado para {form.numero}.</p>
 	{/if}
+
+	<Card>
+		<CardHeader>
+			<CardTitle><h2 class="section-title">Saldo pendiente por cliente</h2></CardTitle>
+			{#if segmentoActivo}
+				<CardAction>
+					<Button type="button" variant="outline" size="sm" onclick={() => (filtro = null)}>
+						Ver todos
+					</Button>
+				</CardAction>
+			{/if}
+		</CardHeader>
+		<CardContent>
+			{#if data.saldos.length === 0}
+				<p class="page-lead">Sin saldos pendientes</p>
+			{:else}
+				<GraficaSaldos
+					segmentos={data.saldos}
+					total={data.carteraTotal}
+					seleccionado={filtro}
+					alSeleccionar={(segmento) => (filtro = segmento.clave)}
+				/>
+			{/if}
+		</CardContent>
+	</Card>
 
 	<Card>
 		<Table class="min-w-[52rem]">
@@ -53,12 +87,12 @@
 				</TableRow>
 			</TableHeader>
 			<TableBody>
-				{#if data.cartera.length === 0}
+				{#if carteraVisible.length === 0}
 					<TableRow>
 						<TableCell class="empty whitespace-normal" colspan={8}>No hay saldos pendientes.</TableCell>
 					</TableRow>
 				{:else}
-					{#each data.cartera as cotizacion (cotizacion.id)}
+					{#each carteraVisible as cotizacion (cotizacion.id)}
 						<TableRow class={cotizacion.dias > 30 ? 'row-vencida' : cotizacion.dias > 15 ? 'row-alerta' : ''}>
 							<TableCell class="whitespace-normal">
 								<div>{cotizacion.cliente.nombre}</div>
