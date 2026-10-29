@@ -15,13 +15,14 @@ export async function load({ depends }) {
 			cotizaciones: {
 				where: { estado: { in: ESTADOS_CUENTA } },
 				include: { aplicaciones: true }
-			}
+			},
+			pagos: { include: { aplicaciones: { select: { monto: true } } } }
 		}
 	});
 
 	return {
 		clientes: clientes.map((cliente) => {
-			const saldoPendiente = saldoPendienteCliente(cliente.cotizaciones);
+			const saldoPendiente = saldoPendienteCliente(cliente.cotizaciones, cliente.pagos);
 			return {
 				id: cliente.id,
 				nombre: cliente.nombre,

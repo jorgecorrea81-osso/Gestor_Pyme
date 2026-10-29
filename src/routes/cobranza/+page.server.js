@@ -3,7 +3,7 @@ import { redondear } from '#lib/cotizacion';
 import { sendEmail } from '#lib/email';
 import { templateRecordatorioPago } from '#lib/emailTemplates';
 import { prisma } from '#lib/server/prisma';
-import { ESTADOS_CUENTA, desgloseSaldo } from '#lib/server/saldo';
+import { ESTADOS_CUENTA, saldosCartera } from '#lib/server/saldo';
 
 /** @param {Date} fecha */
 function diasTranscurridos(fecha) {
@@ -60,14 +60,22 @@ function saldosPorCliente(cartera, total) {
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load() {
-	const cotizaciones = await prisma.cotizacion.findMany({
-		where: { estado: { in: ESTADOS_CUENTA } },
-		include: { cliente: true, aplicaciones: true }
-	});
+	const [cotizaciones, pagos] = await Promise.all([
+		prisma.cotizacion.findMany({
+			where: { estado: { in: ESTADOS_CUENTA } },
+			include: { cliente: true, aplicaciones: true }
+		}),
+		prisma.pago.findMany({
+			select: { clienteId: true, monto: true, aplicaciones: { select: { monto: true } } }
+		})
+	]);
+	const saldos = saldosCartera(cotizaciones, pagos);
 
 	const cartera = cotizaciones
 		.map((cotizacion) => {
-			const { total, pagado, saldoPendiente } = desgloseSaldo(cotizacion);
+			const ajuste = saldos.get(cotizacion.id) ?? { pagado: 0, saldoPendiente: 0 };
+			const total = redondear(Number(cotizacion.total));
+			const { pagado, saldoPendiente } = ajuste;
 			const dias = diasTranscurridos(cotizacion.fecha);
 			return {
 				id: cotizacion.id,
@@ -108,7 +116,17 @@ export const actions = {
 			return fail(400, { error: 'La cotización no está en cartera' });
 		}
 
-		const { saldoPendiente: pendiente } = desgloseSaldo(cotizacion);
+		const [facturas, pagosCliente] = await Promise.all([
+			prisma.cotizacion.findMany({
+				where: { clienteId: cotizacion.clienteId, estado: { in: ESTADOS_CUENTA } },
+				include: { aplicaciones: true }
+			}),
+			prisma.pago.findMany({
+				where: { clienteId: cotizacion.clienteId },
+				select: { clienteId: true, monto: true, aplicaciones: { select: { monto: true } } }
+			})
+		]);
+		const pendiente = saldosCartera(facturas, pagosCliente).get(cotizacion.id)?.saldoPendiente ?? 0;
 		if (pendiente <= 0) return fail(400, { error: 'Esta cotización no tiene saldo pendiente' });
 
 		const html = templateRecordatorioPago({

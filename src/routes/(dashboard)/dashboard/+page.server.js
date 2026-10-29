@@ -1,6 +1,6 @@
 import { redondear } from '#lib/cotizacion';
 import { prisma } from '#lib/server/prisma';
-import { ESTADOS_CUENTA, desgloseSaldo } from '#lib/server/saldo';
+import { ESTADOS_CUENTA, saldosCartera } from '#lib/server/saldo';
 
 const ESTADOS = ['BORRADOR', 'ENVIADA', 'APROBADA', 'RECHAZADA', 'FACTURADA'];
 
@@ -13,17 +13,27 @@ function claveMes(fecha) {
 export async function load() {
 	const ahora = new Date();
 	const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+	const finMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 1);
 	const inicioGrafica = new Date(ahora.getFullYear(), ahora.getMonth() - 5, 1);
 
-	const [cotizacionesMes, pagosMes, cotsPendientes, cotsActivas, grupos, pagosGrafica, ultimas] =
+	const [facturadasMes, pagosMes, cotsPendientes, pagosRegistrados, cotsActivas, grupos, pagosGrafica, ultimas] =
 		await Promise.all([
 			prisma.cotizacion.findMany({
-				where: { estado: { not: 'BORRADOR' }, creadoEn: { gte: inicioMes } }
+				where: {
+					estado: { in: ESTADOS_CUENTA },
+					OR: [
+						{ fechaFactura: { gte: inicioMes, lt: finMes } },
+						{ fechaFactura: null, creadoEn: { gte: inicioMes, lt: finMes } }
+					]
+				}
 			}),
 			prisma.pago.findMany({ where: { fecha: { gte: inicioMes } } }),
 			prisma.cotizacion.findMany({
 				where: { estado: { in: ESTADOS_CUENTA } },
 				include: { aplicaciones: true, cliente: true }
+			}),
+			prisma.pago.findMany({
+				select: { clienteId: true, monto: true, aplicaciones: { select: { monto: true } } }
 			}),
 			prisma.cotizacion.count({
 				where: { estado: { in: ['ENVIADA', 'APROBADA', 'FACTURADA'] } }
@@ -43,13 +53,13 @@ export async function load() {
 			})
 		]);
 
-	const totalFacturado = redondear(cotizacionesMes.reduce((suma, cotizacion) => suma + Number(cotizacion.total), 0));
+	const totalFacturado = redondear(
+		facturadasMes.reduce((suma, cotizacion) => suma + Number(cotizacion.total), 0)
+	);
 	const totalCobrado = redondear(pagosMes.reduce((suma, pago) => suma + Number(pago.monto), 0));
+	const saldos = saldosCartera(cotsPendientes, pagosRegistrados);
 	const carteraPendiente = redondear(
-		cotsPendientes.reduce((suma, cotizacion) => {
-			const { saldoPendiente } = desgloseSaldo(cotizacion);
-			return saldoPendiente > 0 ? suma + saldoPendiente : suma;
-		}, 0)
+		[...saldos.values()].reduce((suma, item) => suma + item.saldoPendiente, 0)
 	);
 
 	/** @type {{ etiqueta: string, total: number, clave: string }[]} */
@@ -76,7 +86,7 @@ export async function load() {
 	/** @type {Map<string, { id: string, nombre: string, empresa: string | null, pendiente: number }>} */
 	const pendientes = new Map();
 	for (const cotizacion of cotsPendientes) {
-		const { saldoPendiente: pendiente } = desgloseSaldo(cotizacion);
+		const pendiente = saldos.get(cotizacion.id)?.saldoPendiente ?? 0;
 		if (pendiente <= 0) continue;
 		const actual = pendientes.get(cotizacion.clienteId) ?? {
 			id: cotizacion.cliente.id,

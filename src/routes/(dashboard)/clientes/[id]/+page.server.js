@@ -25,13 +25,14 @@ export async function load({ params }) {
 				orderBy: { fecha: 'desc' },
 				include: { pagos: true, aplicaciones: true }
 			},
+			pagos: { include: { aplicaciones: { select: { monto: true } } } },
 			archivos: { orderBy: { creadoEn: 'desc' } }
 		}
 	});
 
 	if (!cliente) error(404, 'Cliente no encontrado');
 
-	const saldoPendiente = saldoPendienteCliente(cliente.cotizaciones);
+	const saldoPendiente = saldoPendienteCliente(cliente.cotizaciones, cliente.pagos);
 
 	let facturado = 0;
 	let cobrado = 0;
@@ -85,7 +86,7 @@ export async function load({ params }) {
 		totales: {
 			facturado,
 			cobrado,
-			pendiente: monto(Math.max(0, facturado - cobrado))
+			pendiente: saldoPendiente
 		}
 	};
 }
@@ -100,13 +101,14 @@ export const actions = {
 					cotizaciones: {
 						where: { estado: { in: ESTADOS_CUENTA } },
 						include: { aplicaciones: true }
-					}
+					},
+					pagos: { include: { aplicaciones: { select: { monto: true } } } }
 				}
 			});
 			if (!cliente) return { tipo: 'missing' };
 			if (!cliente.activo) return { tipo: 'inactivo' };
 
-			const saldo = saldoPendienteCliente(cliente.cotizaciones);
+			const saldo = saldoPendienteCliente(cliente.cotizaciones, cliente.pagos);
 			if (saldo > 0) return { tipo: 'saldo', saldo };
 
 			await tx.cliente.update({
