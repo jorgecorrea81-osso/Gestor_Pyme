@@ -2,7 +2,7 @@ import { error, fail } from '@sveltejs/kit';
 import { TRANSICIONES, redondear } from '#lib/cotizacion';
 import { sendEmail } from '#lib/email';
 import { templateCotizacionEnviada } from '#lib/emailTemplates';
-import { estadoSchema, fechaPrisma, pagoSchema } from '#lib/server/cotizacion';
+import { estadoSchema, fechaPrisma, pagoSchema, usuarioHistorial } from '#lib/server/cotizacion';
 import { prisma } from '#lib/server/prisma';
 
 /** @param {import('@prisma/client').Decimal | number | string} valor */
@@ -18,6 +18,7 @@ export async function load({ params }) {
 			cliente: true,
 			conceptos: { orderBy: { id: 'asc' } },
 			pagos: { orderBy: { fecha: 'desc' } },
+			aplicaciones: true,
 			historial: { orderBy: { creadoEn: 'desc' } }
 		}
 	});
@@ -38,7 +39,9 @@ export async function load({ params }) {
 		metodo: pago.metodo,
 		referencia: pago.referencia
 	}));
-	const pagado = redondear(pagos.reduce((suma, pago) => suma + pago.monto, 0));
+	const pagado = redondear(
+		cotizacion.aplicaciones.reduce((suma, aplicacion) => suma + Number(aplicacion.monto), 0)
+	);
 	const total = monto(cotizacion.total);
 
 	return {
@@ -52,6 +55,8 @@ export async function load({ params }) {
 			iva: monto(cotizacion.iva),
 			total,
 			notas: cotizacion.notas,
+			facturaFolio: cotizacion.facturaFolio,
+			fechaFactura: cotizacion.fechaFactura ? cotizacion.fechaFactura.toISOString() : null,
 			cliente: {
 				id: cotizacion.cliente.id,
 				nombre: cotizacion.cliente.nombre,
@@ -66,6 +71,7 @@ export async function load({ params }) {
 			estadoAnterior: entrada.estadoAnterior,
 			estadoNuevo: entrada.estadoNuevo,
 			nota: entrada.nota,
+			usuarioNombre: entrada.usuarioNombre,
 			creadoEn: entrada.creadoEn.toISOString()
 		})),
 		resumen: {
@@ -78,8 +84,9 @@ export async function load({ params }) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
-	cambiarEstado: async ({ request, params }) => {
-		const destino = estadoSchema.safeParse(String((await request.formData()).get('estado') ?? ''));
+	cambiarEstado: async ({ request, params, locals }) => {
+		const formData = await request.formData();
+		const destino = estadoSchema.safeParse(String(formData.get('estado') ?? ''));
 		if (!destino.success) return fail(400, { error: 'Estado no válido' });
 
 		const actual = await prisma.cotizacion.findUnique({
@@ -91,6 +98,29 @@ export const actions = {
 		const permitidas = TRANSICIONES[actual.estado] ?? [];
 		if (!permitidas.includes(destino.data)) {
 			return fail(400, { error: `No se puede pasar de ${actual.estado} a ${destino.data}.` });
+		}
+
+		const usuario = await usuarioHistorial(locals.userId);
+		/** @type {string | null} */
+		let nota = null;
+		/** @type {{ facturaFolio?: string, fechaFactura?: Date }} */
+		const datosFactura = {};
+
+		if (destino.data === 'RECHAZADA') {
+			const motivo = String(formData.get('motivo') ?? '').trim();
+			nota = motivo || null;
+		}
+
+		if (destino.data === 'FACTURADA') {
+			const folio = String(formData.get('facturaFolio') ?? '').trim();
+			const fechaFactura = String(formData.get('fechaFactura') ?? '').trim();
+			if (!folio) return fail(400, { error: 'Indica el número de factura o el UUID del CFDI.' });
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaFactura)) {
+				return fail(400, { error: 'La fecha de factura no es válida.' });
+			}
+			datosFactura.facturaFolio = folio;
+			datosFactura.fechaFactura = fechaPrisma(fechaFactura);
+			nota = `Factura ${folio}`;
 		}
 
 		if (destino.data === 'ENVIADA') {
@@ -121,15 +151,17 @@ export const actions = {
 				subject: `Cotización ${actual.numero} — ${Number(actual.total)} MXN`,
 				html
 			});
+			nota = ok
+				? `Correo enviado a ${actual.cliente.correo}`
+				: `Error al enviar correo: ${errorCorreo}`;
 
 			await prisma.historialCot.create({
 				data: {
 					cotizacionId: actual.id,
 					estadoAnterior: actual.estado,
 					estadoNuevo: 'ENVIADA',
-					nota: ok
-						? `Correo enviado a ${actual.cliente.correo}`
-						: `Error al enviar correo: ${errorCorreo}`
+					nota,
+					...usuario
 				}
 			});
 
@@ -142,13 +174,15 @@ export const actions = {
 		await prisma.$transaction([
 			prisma.cotizacion.update({
 				where: { id: actual.id },
-				data: { estado: destino.data }
+				data: { estado: destino.data, ...datosFactura }
 			}),
 			prisma.historialCot.create({
 				data: {
 					cotizacionId: actual.id,
 					estadoAnterior: actual.estado,
-					estadoNuevo: destino.data
+					estadoNuevo: destino.data,
+					nota,
+					...usuario
 				}
 			})
 		]);
@@ -173,16 +207,17 @@ export const actions = {
 
 		const actual = await prisma.cotizacion.findUnique({ where: { id: params.id } });
 		if (!actual) error(404, 'Cotización no encontrada');
-		if (actual.estado === 'RECHAZADA' || actual.estado === 'PAGADA') {
+		if (actual.estado !== 'FACTURADA') {
 			return fail(400, {
 				accion: 'registrarPago',
-				error: 'Esta cotización no admite pagos'
+				error: 'Solo se aceptan pagos sobre cotizaciones facturadas'
 			});
 		}
 
 		const saldoPendiente = await prisma.$transaction(async (tx) => {
-			await tx.pago.create({
+			const pago = await tx.pago.create({
 				data: {
+					clienteId: actual.clienteId,
 					cotizacionId: actual.id,
 					monto: parsed.data.monto,
 					fecha: fechaPrisma(parsed.data.fecha),
@@ -191,30 +226,21 @@ export const actions = {
 				}
 			});
 
-			const suma = await tx.pago.aggregate({
+			const suma = await tx.aplicacionPago.aggregate({
 				where: { cotizacionId: actual.id },
 				_sum: { monto: true }
 			});
-			const pagado = redondear(Number(suma._sum.monto ?? 0));
+			const aplicado = redondear(Number(suma._sum.monto ?? 0));
 			const total = redondear(Number(actual.total));
-			const pendiente = redondear(Math.max(0, total - pagado));
-
-			if (pagado >= total && actual.estado !== 'PAGADA') {
-				await tx.cotizacion.update({
-					where: { id: actual.id },
-					data: { estado: 'PAGADA' }
-				});
-				await tx.historialCot.create({
-					data: {
-						cotizacionId: actual.id,
-						estadoAnterior: actual.estado,
-						estadoNuevo: 'PAGADA',
-						nota: 'Los pagos cubren el total'
-					}
+			const pendienteAntes = redondear(Math.max(0, total - aplicado));
+			const aplicar = redondear(Math.min(parsed.data.monto, pendienteAntes));
+			if (aplicar > 0) {
+				await tx.aplicacionPago.create({
+					data: { pagoId: pago.id, cotizacionId: actual.id, monto: aplicar }
 				});
 			}
 
-			return pendiente;
+			return redondear(pendienteAntes - aplicar);
 		});
 
 		return { success: true, accion: 'registrarPago', saldoPendiente };
@@ -226,12 +252,6 @@ export const actions = {
 
 		const actual = await prisma.cotizacion.findUnique({ where: { id: params.id } });
 		if (!actual) error(404, 'Cotización no encontrada');
-		if (actual.estado === 'PAGADA') {
-			return fail(400, {
-				accion: 'eliminarPago',
-				error: 'No se puede eliminar un pago de una cotización pagada'
-			});
-		}
 
 		const pago = await prisma.pago.findFirst({
 			where: { id: pagoId, cotizacionId: actual.id }
@@ -240,7 +260,7 @@ export const actions = {
 
 		const saldoPendiente = await prisma.$transaction(async (tx) => {
 			await tx.pago.delete({ where: { id: pago.id } });
-			const suma = await tx.pago.aggregate({
+			const suma = await tx.aplicacionPago.aggregate({
 				where: { cotizacionId: actual.id },
 				_sum: { monto: true }
 			});

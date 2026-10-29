@@ -1,7 +1,7 @@
 import { redondear } from '#lib/cotizacion';
 import { prisma } from '#lib/server/prisma';
 
-const ESTADOS = ['BORRADOR', 'ENVIADA', 'APROBADA', 'RECHAZADA', 'FACTURADA', 'PAGADA'];
+const ESTADOS = ['BORRADOR', 'ENVIADA', 'APROBADA', 'RECHAZADA', 'FACTURADA'];
 
 /** @param {Date} fecha */
 function claveMes(fecha) {

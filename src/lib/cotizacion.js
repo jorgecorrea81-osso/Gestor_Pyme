@@ -2,12 +2,11 @@ export const IVA = 0.16;
 
 /** @type {Record<string, string[]>} */
 export const TRANSICIONES = {
-	BORRADOR: ['ENVIADA', 'RECHAZADA'],
+	BORRADOR: ['ENVIADA'],
 	ENVIADA: ['APROBADA', 'RECHAZADA'],
-	APROBADA: ['FACTURADA', 'RECHAZADA'],
-	FACTURADA: ['PAGADA'],
-	RECHAZADA: ['BORRADOR'],
-	PAGADA: []
+	APROBADA: ['FACTURADA'],
+	FACTURADA: [],
+	RECHAZADA: ['ENVIADA']
 };
 
 /** @type {Record<string, string>} */
@@ -16,8 +15,7 @@ export const ETIQUETAS_TRANSICION = {
 	ENVIADA: 'Enviar al cliente',
 	APROBADA: 'Marcar como aprobada',
 	RECHAZADA: 'Rechazar',
-	FACTURADA: 'Marcar como facturada',
-	PAGADA: 'Marcar como pagada'
+	FACTURADA: 'Facturar'
 };
 
 export const METODOS_PAGO = [

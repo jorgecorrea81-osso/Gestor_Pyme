@@ -116,19 +116,19 @@
 			>
 				Descargar PDF
 			</Button>
-			{#if cotizacion.estado === 'BORRADOR'}
+			{#if cotizacion.estado === 'BORRADOR' || cotizacion.estado === 'RECHAZADA'}
 				<Button variant="outline" href={resolve('/cotizaciones/[id]/editar', { id: cotizacion.id })}>
-					Editar borrador
+					{cotizacion.estado === 'RECHAZADA' ? 'Editar' : 'Editar borrador'}
 				</Button>
 			{/if}
-				{#each data.transiciones as destino (destino)}
+			{#each data.transiciones as destino (destino)}
+				{#if destino !== 'RECHAZADA' && destino !== 'FACTURADA'}
 					<form method="POST" action="?/cambiarEstado" use:enhance>
 						<input type="hidden" name="estado" value={destino} />
-						<Button type="submit" variant={destino === 'RECHAZADA' ? 'destructive' : 'default'}>
-							{ETIQUETAS_TRANSICION[destino]}
-						</Button>
+						<Button type="submit">{ETIQUETAS_TRANSICION[destino]}</Button>
 					</form>
-				{/each}
+				{/if}
+			{/each}
 		</div>
 	</div>
 
@@ -149,6 +149,50 @@
 		<p class="notice notice-warn">La cotización quedó enviada, pero el correo no se pudo entregar.</p>
 	{/if}
 
+	{#if data.transiciones.includes('RECHAZADA')}
+		<Card>
+			<CardHeader>
+				<CardTitle><h2 class="section-title">Rechazar</h2></CardTitle>
+			</CardHeader>
+			<CardContent>
+				<form method="POST" action="?/cambiarEstado" class="form-grid" use:enhance>
+					<input type="hidden" name="estado" value="RECHAZADA" />
+					<div class="grid gap-2">
+						<Label for="motivo-rechazo">Motivo (opcional)</Label>
+						<Input id="motivo-rechazo" name="motivo" maxlength="500" />
+					</div>
+					<div class="form-actions">
+						<Button type="submit" variant="destructive">Rechazar</Button>
+					</div>
+				</form>
+			</CardContent>
+		</Card>
+	{/if}
+
+	{#if data.transiciones.includes('FACTURADA')}
+		<Card>
+			<CardHeader>
+				<CardTitle><h2 class="section-title">Facturar</h2></CardTitle>
+			</CardHeader>
+			<CardContent>
+				<form method="POST" action="?/cambiarEstado" class="form-grid form-2" use:enhance>
+					<input type="hidden" name="estado" value="FACTURADA" />
+					<div class="grid gap-2">
+						<Label for="factura-folio">Número de factura o UUID</Label>
+						<Input id="factura-folio" name="facturaFolio" required maxlength="80" />
+					</div>
+					<div class="grid gap-2">
+						<Label for="factura-fecha">Fecha de factura</Label>
+						<Input id="factura-fecha" name="fechaFactura" type="date" required value={hoy()} />
+					</div>
+					<div class="form-actions span-2">
+						<Button type="submit">Facturar</Button>
+					</div>
+				</form>
+			</CardContent>
+		</Card>
+	{/if}
+
 	<Card>
 		<CardHeader>
 			<CardTitle><h2 class="section-title">Datos</h2></CardTitle>
@@ -167,6 +211,16 @@
 					<dt>Correo</dt>
 					<dd>{cotizacion.cliente.correo}</dd>
 				</div>
+				{#if cotizacion.facturaFolio}
+					<div>
+						<dt>Factura</dt>
+						<dd>{cotizacion.facturaFolio}</dd>
+					</div>
+					<div>
+						<dt>Fecha de factura</dt>
+						<dd>{formatearFecha(cotizacion.fechaFactura)}</dd>
+					</div>
+				{/if}
 			</dl>
 			{#if cotizacion.notas}
 				<p class="page-lead">{cotizacion.notas}</p>
@@ -210,7 +264,7 @@
 	<Card>
 		<CardHeader class="border-b">
 			<CardTitle><h2 class="section-title">Pagos</h2></CardTitle>
-			{#if cotizacion.estado !== 'PAGADA' && cotizacion.estado !== 'RECHAZADA'}
+			{#if cotizacion.estado === 'FACTURADA'}
 				<CardAction>
 					<Button type="button" size="sm" onclick={abrirPago}>Registrar pago</Button>
 				</CardAction>
@@ -224,15 +278,13 @@
 						<TableHead class="text-[var(--color-primary-dark)]">Monto</TableHead>
 						<TableHead class="text-[var(--color-primary-dark)]">Método</TableHead>
 						<TableHead class="text-[var(--color-primary-dark)]">Referencia</TableHead>
-						{#if cotizacion.estado !== 'PAGADA'}
-							<TableHead></TableHead>
-						{/if}
+						<TableHead></TableHead>
 					</TableRow>
 				</TableHeader>
 				<TableBody>
 					{#if data.pagos.length === 0}
 						<TableRow>
-							<TableCell class="empty whitespace-normal" colspan={cotizacion.estado === 'PAGADA' ? 4 : 5}>
+							<TableCell class="empty whitespace-normal" colspan={5}>
 								No hay pagos registrados.
 							</TableCell>
 						</TableRow>
@@ -243,19 +295,26 @@
 								<TableCell class="whitespace-normal">{formatearDinero(pago.monto)}</TableCell>
 								<TableCell class="whitespace-normal">{etiquetaMetodo(pago.metodo)}</TableCell>
 								<TableCell class="whitespace-normal">{pago.referencia || '—'}</TableCell>
-								{#if cotizacion.estado !== 'PAGADA'}
-									<TableCell class="whitespace-normal">
-										<Button type="button" variant="destructive" size="sm" onclick={() => pedirEliminar(pago.id)}>
-											Eliminar
-										</Button>
-									</TableCell>
-								{/if}
+								<TableCell class="whitespace-normal">
+									<Button type="button" variant="destructive" size="sm" onclick={() => pedirEliminar(pago.id)}>
+										Eliminar
+									</Button>
+								</TableCell>
 							</TableRow>
 						{/each}
 					{/if}
 				</TableBody>
 			</Table>
 		</CardContent>
+		{@const sinAplicar = data.pagos.reduce((suma, pago) => suma + pago.monto, 0) - data.resumen.pagado}
+		{#if cotizacion.estado !== 'FACTURADA'}
+			<p class="page-lead">Esta cotización no genera cobranza hasta que se facture.</p>
+		{/if}
+		{#if sinAplicar > 0.009}
+			<p class="page-lead">
+				Hay {formatearDinero(sinAplicar)} cobrado que no se aplica a esta cotización. Queda como saldo a favor del cliente.
+			</p>
+		{/if}
 		<div class="summary">
 			<p>Total: <span>{formatearDinero(cotizacion.total)}</span></p>
 			<p>Pagado: <span>{formatearDinero(data.resumen.pagado)}</span></p>
@@ -286,7 +345,12 @@
 									Alta como {etiquetaEstado(entrada.estadoNuevo)}
 								{/if}
 							</p>
-							<p class="muted">{formatearFechaHora(entrada.creadoEn)}</p>
+							<p class="muted">
+								{formatearFechaHora(entrada.creadoEn)}
+								{#if entrada.usuarioNombre}
+									· {entrada.usuarioNombre}
+								{/if}
+							</p>
 							{#if entrada.nota}
 								<p class="muted">{entrada.nota}</p>
 							{/if}

@@ -7,6 +7,7 @@ import {
 	conceptosPersistidos,
 	erroresZod,
 	fechaPrisma,
+	usuarioHistorial,
 	validarGuardar,
 	valoresGuardar
 } from '#lib/server/cotizacion';
@@ -27,7 +28,7 @@ function totalPagado(pagos) {
 }
 
 class EdicionError extends Error {
-	/** @param {'missing' | 'no-borrador' | 'pagado' | 'cliente'} codigo */
+	/** @param {'missing' | 'no-editable' | 'pagado' | 'cliente'} codigo */
 	constructor(codigo) {
 		super(codigo);
 		this.codigo = codigo;
@@ -41,7 +42,9 @@ export async function load({ params }) {
 		include: { conceptos: { orderBy: { id: 'asc' } } }
 	});
 	if (!cotizacion) error(404, 'Cotización no encontrada');
-	if (cotizacion.estado !== 'BORRADOR') redirect(303, `/cotizaciones/${params.id}`);
+	if (cotizacion.estado !== 'BORRADOR' && cotizacion.estado !== 'RECHAZADA') {
+		redirect(303, `/cotizaciones/${params.id}`);
+	}
 
 	const clientes = await prisma.cliente.findMany({
 		where: { activo: true },
@@ -52,6 +55,7 @@ export async function load({ params }) {
 	return {
 		id: cotizacion.id,
 		numero: cotizacion.numero,
+		estado: cotizacion.estado,
 		clientes,
 		valores: {
 			clienteId: cotizacion.clienteId,
@@ -68,7 +72,7 @@ export async function load({ params }) {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
-	actualizar: async ({ request, params }) => {
+	actualizar: async ({ request, params, locals }) => {
 		const values = valoresGuardar(await request.formData());
 		const parsed = validarGuardar(values);
 		if (!parsed.success) {
@@ -85,10 +89,11 @@ export const actions = {
 			});
 		}
 
-		const estado = parsed.data.intencion === 'enviar' ? 'ENVIADA' : 'BORRADOR';
 		const { filas, subtotal, iva, total } = conceptosPersistidos(parsed.data.conceptos);
+		const enviar = parsed.data.intencion === 'enviar';
+		const usuario = await usuarioHistorial(locals.userId);
 
-		/** @type {{ numero: string, vencimiento: Date | null, notas: string | null }} */
+		/** @type {{ numero: string, vencimiento: Date | null, notas: string | null, estadoAnterior: 'BORRADOR' | 'RECHAZADA' }} */
 		let guardada;
 		try {
 			guardada = await prisma.$transaction(async (tx) => {
@@ -97,7 +102,9 @@ export const actions = {
 					include: { pagos: true }
 				});
 				if (!actual) throw new EdicionError('missing');
-				if (actual.estado !== 'BORRADOR') throw new EdicionError('no-borrador');
+				if (actual.estado !== 'BORRADOR' && actual.estado !== 'RECHAZADA') {
+					throw new EdicionError('no-editable');
+				}
 				if (total < totalPagado(actual.pagos)) throw new EdicionError('pagado');
 
 				const clienteActivo = await tx.cliente.findFirst({
@@ -106,6 +113,7 @@ export const actions = {
 				if (!clienteActivo) throw new EdicionError('cliente');
 
 				const vencimiento = parsed.data.vencimiento ? fechaPrisma(parsed.data.vencimiento) : null;
+				const estado = enviar ? 'ENVIADA' : actual.estado;
 				await tx.cotizacion.update({
 					where: { id: actual.id },
 					data: {
@@ -122,22 +130,28 @@ export const actions = {
 				await tx.concepto.createMany({
 					data: filas.map((fila) => ({ ...fila, cotizacionId: actual.id }))
 				});
-				if (estado === 'BORRADOR') {
+				if (estado !== 'ENVIADA') {
 					await tx.historialCot.create({
 						data: {
 							cotizacionId: actual.id,
-							estadoAnterior: 'BORRADOR',
-							estadoNuevo: 'BORRADOR',
-							nota: 'Borrador actualizado'
+							estadoAnterior: actual.estado,
+							estadoNuevo: actual.estado,
+							nota: actual.estado === 'RECHAZADA' ? 'Cotización actualizada' : 'Borrador actualizado',
+							...usuario
 						}
 					});
 				}
-				return { numero: actual.numero, vencimiento, notas: actual.notas };
+				return {
+					numero: actual.numero,
+					vencimiento,
+					notas: actual.notas,
+					estadoAnterior: actual.estado
+				};
 			});
 		} catch (err) {
 			if (err instanceof EdicionError) {
 				if (err.codigo === 'missing') error(404, 'Cotización no encontrada');
-				if (err.codigo === 'no-borrador') redirect(303, `/cotizaciones/${params.id}`);
+				if (err.codigo === 'no-editable') redirect(303, `/cotizaciones/${params.id}`);
 				if (err.codigo === 'pagado') {
 					return fail(400, {
 						errors: { form: 'El total no puede ser menor a lo ya pagado.' },
@@ -152,7 +166,7 @@ export const actions = {
 			throw err;
 		}
 
-		if (estado === 'ENVIADA') {
+		if (enviar) {
 			const html = templateCotizacionEnviada({
 				cliente,
 				cotizacion: {
@@ -167,7 +181,7 @@ export const actions = {
 			});
 			const { archivo, aviso } = await archivoPdfCorreo({
 				numero: guardada.numero,
-				estado,
+				estado: 'ENVIADA',
 				fecha: fechaPrisma(parsed.data.fecha),
 				vencimiento: guardada.vencimiento,
 				subtotal,
@@ -188,9 +202,10 @@ export const actions = {
 			await prisma.historialCot.create({
 				data: {
 					cotizacionId: params.id,
-					estadoAnterior: 'BORRADOR',
+					estadoAnterior: guardada.estadoAnterior,
 					estadoNuevo: 'ENVIADA',
-					nota: aviso ? `${notaCorreo}. Sin PDF adjunto: ${aviso}` : notaCorreo
+					nota: aviso ? `${notaCorreo}. Sin PDF adjunto: ${aviso}` : notaCorreo,
+					...usuario
 				}
 			});
 			if (!ok) redirect(303, `/cotizaciones/${params.id}?aviso=correo`);

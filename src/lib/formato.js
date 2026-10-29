@@ -45,8 +45,7 @@ export function etiquetaEstado(estado) {
 		ENVIADA: 'Enviada',
 		APROBADA: 'Aprobada',
 		RECHAZADA: 'Rechazada',
-		FACTURADA: 'Facturada',
-		PAGADA: 'Pagada'
+		FACTURADA: 'Facturada'
 	};
 	return etiquetas[estado] ?? estado;
 }
@@ -58,8 +57,7 @@ export function claseEstado(estado) {
 		ENVIADA: 'badge badge-enviada',
 		APROBADA: 'badge badge-aprobada',
 		RECHAZADA: 'badge badge-rechazada',
-		FACTURADA: 'badge badge-facturada',
-		PAGADA: 'badge badge-pagada'
+		FACTURADA: 'badge badge-facturada'
 	};
 	return clases[estado] ?? 'badge';
 }

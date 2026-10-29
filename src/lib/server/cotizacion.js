@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clerkClient } from 'svelte-clerk/server';
 import { calcularTotales, redondear } from '#lib/cotizacion';
 
 const fecha = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha no es válida');
@@ -39,7 +40,7 @@ const guardarSchema = z.object({
 	conceptos: z.array(conceptoSchema).min(1, 'Agrega al menos un concepto')
 });
 
-const estados = ['BORRADOR', 'ENVIADA', 'APROBADA', 'RECHAZADA', 'FACTURADA', 'PAGADA'];
+const estados = ['BORRADOR', 'ENVIADA', 'APROBADA', 'RECHAZADA', 'FACTURADA'];
 
 export const estadoSchema = z.enum(estados, { message: 'Estado no válido' });
 
@@ -131,4 +132,19 @@ export function conceptosPersistidos(conceptos) {
 		};
 	});
 	return { filas, ...calcularTotales(conceptos) };
+}
+
+/** @param {string | null | undefined} userId */
+export async function usuarioHistorial(userId) {
+	if (!userId) return { usuarioId: null, usuarioNombre: null };
+	try {
+		const user = await clerkClient.users.getUser(userId);
+		const correo =
+			user.emailAddresses?.find((item) => item.id === user.primaryEmailAddressId)?.emailAddress ??
+			user.emailAddresses?.[0]?.emailAddress;
+		const nombre = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
+		return { usuarioId: userId, usuarioNombre: nombre || correo || userId };
+	} catch {
+		return { usuarioId: userId, usuarioNombre: userId };
+	}
 }

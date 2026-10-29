@@ -7,7 +7,7 @@ import {
 	saldoPendienteCliente
 } from '#lib/server/saldo';
 
-const ESTADOS_FACTURADOS = new Set(['FACTURADA', 'PAGADA']);
+const ESTADOS_FACTURADOS = new Set(['FACTURADA']);
 
 /** @param {import('@prisma/client').Decimal | number | string} valor */
 function monto(valor) {

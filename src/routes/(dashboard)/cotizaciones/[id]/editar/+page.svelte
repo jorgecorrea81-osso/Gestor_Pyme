@@ -76,7 +76,7 @@
 <div class="page page-narrow">
 	<div>
 		<a class="link back-link" href={resolve('/cotizaciones/[id]', { id: data.id })}>Volver a la cotización</a>
-		<h1 class="page-title">Editar borrador</h1>
+		<h1 class="page-title">{data.estado === 'RECHAZADA' ? 'Editar cotización' : 'Editar borrador'}</h1>
 		<p class="page-lead">Número {data.numero}. No cambia al guardar.</p>
 	</div>
 
@@ -258,7 +258,7 @@
 				variant="outline"
 				disabled={enviando || data.clientes.length === 0}
 			>
-				Guardar borrador
+				{data.estado === 'RECHAZADA' ? 'Guardar cambios' : 'Guardar borrador'}
 			</Button>
 			<Button
 				type="submit"

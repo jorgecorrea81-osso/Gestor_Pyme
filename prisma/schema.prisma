@@ -20,6 +20,7 @@ model Cliente {
   creadoEn      DateTime     @default(now())
   actualizadoEn DateTime     @updatedAt
   cotizaciones  Cotizacion[]
+  pagos         Pago[]
 }
 
 model Cotizacion {
@@ -30,12 +31,15 @@ model Cotizacion {
   estado        EstadoCot      @default(BORRADOR)
   fecha         DateTime       @default(now())
   vencimiento   DateTime?
+  facturaFolio  String?
+  fechaFactura  DateTime?
   subtotal      Decimal        @db.Decimal(12, 2)
   iva           Decimal        @db.Decimal(12, 2)
   total         Decimal        @db.Decimal(12, 2)
   notas         String?
   conceptos     Concepto[]
   pagos         Pago[]
+  aplicaciones  AplicacionPago[]
   historial     HistorialCot[]
   creadoEn      DateTime       @default(now())
   actualizadoEn DateTime       @updatedAt
@@ -52,13 +56,26 @@ model Concepto {
 }
 
 model Pago {
-  id           String     @id @default(cuid())
-  cotizacionId String
-  cotizacion   Cotizacion @relation(fields: [cotizacionId], references: [id])
-  monto        Decimal    @db.Decimal(12, 2)
+  id           String           @id @default(cuid())
+  clienteId    String
+  cliente      Cliente          @relation(fields: [clienteId], references: [id])
+  cotizacionId String?
+  cotizacion   Cotizacion?      @relation(fields: [cotizacionId], references: [id])
+  monto        Decimal          @db.Decimal(12, 2)
   fecha        DateTime
   metodo       MetodoPago
   referencia   String?
+  creadoEn     DateTime         @default(now())
+  aplicaciones AplicacionPago[]
+}
+
+model AplicacionPago {
+  id           String     @id @default(cuid())
+  pagoId       String
+  pago         Pago       @relation(fields: [pagoId], references: [id], onDelete: Cascade)
+  cotizacionId String
+  cotizacion   Cotizacion @relation(fields: [cotizacionId], references: [id])
+  monto        Decimal    @db.Decimal(12, 2)
   creadoEn     DateTime   @default(now())
 }
 
@@ -69,6 +86,8 @@ model HistorialCot {
   estadoAnterior EstadoCot?
   estadoNuevo    EstadoCot
   nota           String?
+  usuarioId      String?
+  usuarioNombre  String?
   creadoEn       DateTime   @default(now())
 }
 
@@ -78,7 +97,6 @@ enum EstadoCot {
   APROBADA
   RECHAZADA
   FACTURADA
-  PAGADA
 }
 
 enum MetodoPago {

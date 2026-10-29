@@ -26,7 +26,7 @@
 	let filtroEstado = $state('');
 	let filtroCliente = $state('');
 
-	const estados = ['BORRADOR', 'ENVIADA', 'APROBADA', 'RECHAZADA', 'FACTURADA', 'PAGADA'];
+	const estados = ['BORRADOR', 'ENVIADA', 'APROBADA', 'RECHAZADA', 'FACTURADA'];
 
 	const clientes = $derived.by(() => {
 		/** @type {typeof data.cotizaciones[number]['cliente'][]} */

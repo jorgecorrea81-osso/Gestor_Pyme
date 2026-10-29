@@ -33,8 +33,7 @@
 		ENVIADA: '',
 		APROBADA: '',
 		RECHAZADA: '',
-		FACTURADA: '',
-		PAGADA: ''
+		FACTURADA: ''
 	});
 
 	$effect(() => {
@@ -48,8 +47,7 @@
 			ENVIADA: leer('--chart-2'),
 			APROBADA: leer('--chart-1'),
 			RECHAZADA: leer('--chart-5'),
-			FACTURADA: leer('--chart-3'),
-			PAGADA: leer('--chart-4')
+			FACTURADA: leer('--chart-3')
 		};
 	});
 

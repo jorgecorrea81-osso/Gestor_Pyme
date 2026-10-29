@@ -8,6 +8,7 @@ import {
 	erroresZod,
 	fechaPrisma,
 	siguienteNumero,
+	usuarioHistorial,
 	validarGuardar,
 	valoresGuardar
 } from '#lib/server/cotizacion';
@@ -30,7 +31,7 @@ export async function load() {
 
 /** @type {import('./$types').Actions} */
 export const actions = {
-	guardar: async ({ request }) => {
+	guardar: async ({ request, locals }) => {
 		const values = valoresGuardar(await request.formData());
 		const parsed = validarGuardar(values);
 		if (!parsed.success) {
@@ -49,6 +50,7 @@ export const actions = {
 
 		const estado = parsed.data.intencion === 'enviar' ? 'ENVIADA' : 'BORRADOR';
 		const { filas, subtotal, iva, total } = conceptosPersistidos(parsed.data.conceptos);
+		const usuario = await usuarioHistorial(locals.userId);
 		const year = Number(parsed.data.fecha.slice(0, 4));
 
 		/** @type {{ id: string, numero: string, vencimiento: Date | null, notas: string | null }} */
@@ -76,7 +78,8 @@ export const actions = {
 						data: {
 							cotizacionId: cotizacion.id,
 							estadoNuevo: estado,
-							nota: 'Creada como borrador'
+							nota: 'Creada como borrador',
+							...usuario
 						}
 					});
 				}
@@ -129,7 +132,8 @@ export const actions = {
 				data: {
 					cotizacionId: creada.id,
 					estadoNuevo: 'ENVIADA',
-					nota: aviso ? `${notaCorreo}. Sin PDF adjunto: ${aviso}` : notaCorreo
+					nota: aviso ? `${notaCorreo}. Sin PDF adjunto: ${aviso}` : notaCorreo,
+					...usuario
 				}
 			});
 			if (!ok) redirect(303, `/cotizaciones/${creada.id}?aviso=correo`);
