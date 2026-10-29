@@ -3,6 +3,7 @@ import { redondear } from '#lib/cotizacion';
 import { sendEmail } from '#lib/email';
 import { templateRecordatorioPago } from '#lib/emailTemplates';
 import { prisma } from '#lib/server/prisma';
+import { ESTADOS_CUENTA, desgloseSaldo } from '#lib/server/saldo';
 
 /** @param {Date} fecha */
 function diasTranscurridos(fecha) {
@@ -15,15 +16,13 @@ function diasTranscurridos(fecha) {
 /** @type {import('./$types').PageServerLoad} */
 export async function load() {
 	const cotizaciones = await prisma.cotizacion.findMany({
-		where: { estado: { in: ['APROBADA', 'FACTURADA'] } },
+		where: { estado: { in: ESTADOS_CUENTA } },
 		include: { cliente: true, pagos: true }
 	});
 
 	const cartera = cotizaciones
 		.map((cotizacion) => {
-			const total = redondear(cotizacion.total);
-			const pagado = redondear(cotizacion.pagos.reduce((suma, pago) => suma + Number(pago.monto), 0));
-			const saldoPendiente = redondear(total - pagado);
+			const { total, pagado, saldoPendiente } = desgloseSaldo(cotizacion);
 			const dias = diasTranscurridos(cotizacion.fecha);
 			return {
 				id: cotizacion.id,
@@ -56,13 +55,11 @@ export const actions = {
 			where: { id },
 			include: { cliente: true, pagos: true }
 		});
-		if (!cotizacion || (cotizacion.estado !== 'APROBADA' && cotizacion.estado !== 'FACTURADA')) {
+		if (!cotizacion || !ESTADOS_CUENTA.includes(cotizacion.estado)) {
 			return fail(400, { error: 'La cotización no está en cartera' });
 		}
 
-		const total = redondear(cotizacion.total);
-		const pagado = redondear(cotizacion.pagos.reduce((suma, pago) => suma + Number(pago.monto), 0));
-		const pendiente = redondear(total - pagado);
+		const { saldoPendiente: pendiente } = desgloseSaldo(cotizacion);
 		if (pendiente <= 0) return fail(400, { error: 'Esta cotización no tiene saldo pendiente' });
 
 		const html = templateRecordatorioPago({

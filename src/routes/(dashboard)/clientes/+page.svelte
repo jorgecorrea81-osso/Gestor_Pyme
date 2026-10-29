@@ -3,6 +3,7 @@
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { formatearFecha } from '#lib/formato';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Dialog, DialogContent, DialogHeader, DialogTitle } from '#lib/components/ui/dialog/index.js';
@@ -27,6 +28,7 @@
 	let enviando = $state(false);
 	let busqueda = $state('');
 	let pagina = $state(1);
+	let mostrarInactivos = $state(false);
 
 	const vacio = () => ({
 		id: '',
@@ -43,12 +45,13 @@
 
 	const filtrados = $derived.by(() => {
 		const consulta = busqueda.trim().toLowerCase();
-		if (!consulta) return data.clientes;
-		return data.clientes.filter((cliente) =>
-			[cliente.nombre, cliente.rfc, cliente.empresa].some((valor) =>
+		return data.clientes.filter((cliente) => {
+			if (!mostrarInactivos && !cliente.activo) return false;
+			if (!consulta) return true;
+			return [cliente.nombre, cliente.rfc, cliente.empresa].some((valor) =>
 				(valor ?? '').toLowerCase().includes(consulta)
-			)
-		);
+			);
+		});
 	});
 
 	const totalPaginas = $derived(Math.max(1, Math.ceil(filtrados.length / POR_PAGINA)));
@@ -126,6 +129,9 @@
 	{#if form?.flash}
 		<p class="notice notice-ok">{form.flash}</p>
 	{/if}
+	{#if form?.accion === 'desactivar' && form?.errors?.form}
+		<p class="notice notice-error">{form.errors.form}</p>
+	{/if}
 
 	<Card>
 		<div class="filters">
@@ -141,6 +147,15 @@
 					}}
 				/>
 			</div>
+			<label class="flex items-center gap-2 text-sm" for="mostrar-inactivos">
+				<input
+					id="mostrar-inactivos"
+					type="checkbox"
+					bind:checked={mostrarInactivos}
+					onchange={() => (pagina = 1)}
+				/>
+				Mostrar inactivos
+			</label>
 		</div>
 
 		<Table class="min-w-[52rem]">
@@ -159,18 +174,31 @@
 				{#if visibles.length === 0}
 					<TableRow>
 						<TableCell class="empty whitespace-normal" colspan={7}>
-							{data.clientes.length === 0
-								? 'Todavía no hay clientes activos.'
-								: 'Ningún cliente coincide con la búsqueda.'}
+							{data.clientes.some((cliente) => mostrarInactivos || cliente.activo)
+								? 'Ningún cliente coincide con la búsqueda.'
+								: 'Todavía no hay clientes activos.'}
 						</TableCell>
 					</TableRow>
 				{:else}
 					{#each visibles as cliente (cliente.id)}
 						<TableRow>
 							<TableCell class="whitespace-normal">
-								<a class="link" href={resolve('/clientes/[id]', { id: cliente.id })}>
-									{cliente.nombre}
-								</a>
+								<div class="actions">
+									<a class="link" href={resolve('/clientes/[id]', { id: cliente.id })}>
+										{cliente.nombre}
+									</a>
+									{#if !cliente.activo}
+										<Badge variant="outline" class="badge badge-inactivo">Inactivo</Badge>
+									{/if}
+									{#if !cliente.activo && cliente.saldoPendiente > 0}
+										<Badge
+											variant="outline"
+											class="border-transparent bg-[var(--color-highlight-soft)] text-[var(--color-ink)]"
+										>
+											Saldo pendiente
+										</Badge>
+									{/if}
+								</div>
 							</TableCell>
 							<TableCell class="whitespace-normal">{cliente.empresa || '—'}</TableCell>
 							<TableCell class="whitespace-normal">{cliente.rfc || '—'}</TableCell>
@@ -182,16 +210,43 @@
 									<Button variant="outline" size="sm" href={resolve('/clientes/[id]', { id: cliente.id })}>
 										Ver
 									</Button>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										disabled={!cliente.activo}
-										onclick={() => abrirEditar(cliente)}
-									>
-										Editar
-									</Button>
+									{#if cliente.activo}
+										<Button type="button" variant="outline" size="sm" onclick={() => abrirEditar(cliente)}>
+											Editar
+										</Button>
+										<form
+											method="POST"
+											action={`${resolve('/clientes/[id]', { id: cliente.id })}?/desactivar`}
+											use:enhance={({ cancel }) => {
+												if (!confirm('¿Desactivar este cliente? Dejará de aparecer en el listado.')) {
+													cancel();
+												}
+											}}
+										>
+											<span class="inline-flex" title={cliente.avisoSaldo || undefined}>
+												<Button
+													type="submit"
+													variant="outline"
+													size="sm"
+													disabled={cliente.saldoPendiente > 0}
+												>
+													Desactivar
+												</Button>
+											</span>
+										</form>
+									{:else}
+										<form
+											method="POST"
+											action={`${resolve('/clientes/[id]', { id: cliente.id })}?/reactivar`}
+											use:enhance
+										>
+											<Button type="submit" variant="outline" size="sm">Reactivar</Button>
+										</form>
+									{/if}
 								</div>
+								{#if cliente.activo && cliente.saldoPendiente > 0}
+									<p class="muted">{cliente.avisoSaldo}</p>
+								{/if}
 							</TableCell>
 						</TableRow>
 					{/each}

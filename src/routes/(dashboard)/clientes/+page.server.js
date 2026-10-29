@@ -2,29 +2,40 @@ import { fail } from '@sveltejs/kit';
 import { Prisma } from '@prisma/client';
 import { erroresCliente, validarCliente, valoresCliente } from '#lib/server/cliente';
 import { prisma } from '#lib/server/prisma';
+import { ESTADOS_CUENTA, avisoSaldoPendiente, saldoPendienteCliente } from '#lib/server/saldo';
 
 /** @type {import('./$types').PageServerLoad} */
 export async function load({ depends }) {
 	depends('app:clientes');
 
 	const clientes = await prisma.cliente.findMany({
-		where: { activo: true },
-		orderBy: { creadoEn: 'desc' }
+		orderBy: { creadoEn: 'desc' },
+		include: {
+			cotizaciones: {
+				where: { estado: { in: ESTADOS_CUENTA } },
+				include: { pagos: true }
+			}
+		}
 	});
 
 	return {
-		clientes: clientes.map((cliente) => ({
-			id: cliente.id,
-			nombre: cliente.nombre,
-			empresa: cliente.empresa,
-			rfc: cliente.rfc,
-			correo: cliente.correo,
-			telefono: cliente.telefono,
-			direccion: cliente.direccion,
-			notas: cliente.notas,
-			activo: cliente.activo,
-			creadoEn: cliente.creadoEn.toISOString()
-		}))
+		clientes: clientes.map((cliente) => {
+			const saldoPendiente = saldoPendienteCliente(cliente.cotizaciones);
+			return {
+				id: cliente.id,
+				nombre: cliente.nombre,
+				empresa: cliente.empresa,
+				rfc: cliente.rfc,
+				correo: cliente.correo,
+				telefono: cliente.telefono,
+				direccion: cliente.direccion,
+				notas: cliente.notas,
+				activo: cliente.activo,
+				saldoPendiente,
+				avisoSaldo: saldoPendiente > 0 ? avisoSaldoPendiente(saldoPendiente) : '',
+				creadoEn: cliente.creadoEn.toISOString()
+			};
+		})
 	};
 }
 

@@ -42,6 +42,14 @@
 			>
 				{cliente.activo ? 'Activo' : 'Inactivo'}
 			</Badge>
+			{#if !cliente.activo && cliente.saldoPendiente > 0}
+				<Badge
+					variant="outline"
+					class="border-transparent bg-[var(--color-highlight-soft)] text-[var(--color-ink)]"
+				>
+					Saldo pendiente
+				</Badge>
+			{/if}
 		</div>
 		{#if cliente.empresa}
 			<p class="page-lead">{cliente.empresa}</p>
@@ -143,6 +151,9 @@
 			{#if form?.errors?.form}
 				<p class="notice notice-error">{form.errors.form}</p>
 			{/if}
+			{#if cliente.saldoPendiente > 0}
+				<p class="page-lead">{cliente.avisoSaldo}</p>
+			{/if}
 			<form
 				method="POST"
 				action="?/desactivar"
@@ -151,7 +162,25 @@
 					if (!confirm('¿Desactivar este cliente? Dejará de aparecer en el listado.')) cancel();
 				}}
 			>
-				<Button type="submit" variant="destructive">Desactivar cliente</Button>
+				<span class="inline-flex" title={cliente.avisoSaldo || undefined}>
+					<Button type="submit" variant="destructive" disabled={cliente.saldoPendiente > 0}>
+						Desactivar cliente
+					</Button>
+				</span>
+			</form>
+			</CardContent>
+		</Card>
+	{:else}
+		<Card>
+			<CardHeader>
+				<CardTitle><h2 class="section-title">Reactivar cliente</h2></CardTitle>
+			</CardHeader>
+			<CardContent>
+			{#if form?.errors?.form}
+				<p class="notice notice-error">{form.errors.form}</p>
+			{/if}
+			<form method="POST" action="?/reactivar" class="form-actions" use:enhance>
+				<Button type="submit">Reactivar</Button>
 			</form>
 			</CardContent>
 		</Card>
