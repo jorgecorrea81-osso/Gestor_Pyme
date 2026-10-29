@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import ArchivosCliente from '#lib/components/ArchivosCliente.svelte';
 	import { formatearFecha } from '#lib/formato';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -42,6 +43,9 @@
 	});
 
 	let borrador = $state(vacio());
+	/** @type {{ id: string, file: File, tipo: string }[]} */
+	let archivos = $state([]);
+	let archivosBloqueados = $state(false);
 
 	const filtrados = $derived.by(() => {
 		const consulta = busqueda.trim().toLowerCase();
@@ -72,6 +76,8 @@
 	function abrirCrear() {
 		modo = 'crear';
 		borrador = vacio();
+		archivos = [];
+		archivosBloqueados = false;
 		showModal = true;
 	}
 
@@ -127,7 +133,7 @@
 	</div>
 
 	{#if form?.flash}
-		<p class="notice notice-ok">{form.flash}</p>
+		<p class="notice {form.archivosFallidos?.length ? 'notice-warn' : 'notice-ok'}">{form.flash}</p>
 	{/if}
 	{#if form?.accion === 'desactivar' && form?.errors?.form}
 		<p class="notice notice-error">{form.errors.form}</p>
@@ -297,6 +303,7 @@
 
 			<form
 				method="POST"
+				enctype="multipart/form-data"
 				action={modo === 'editar' ? '?/editar' : '?/crear'}
 				class="form-grid"
 				use:enhance={() => {
@@ -308,6 +315,9 @@
 							await invalidate('app:clientes');
 							showModal = false;
 							borrador = vacio();
+							archivos = [];
+						} else {
+							archivos = [...archivos];
 						}
 					};
 				}}
@@ -380,9 +390,20 @@
 					<Textarea id="cliente-notas" name="notas" rows="3" bind:value={borrador.notas} />
 				</div>
 
+				{#if modo === 'crear'}
+					<ArchivosCliente
+						bind:archivos
+						bind:bloqueado={archivosBloqueados}
+						errorServidor={errorCampo('archivos')}
+					/>
+				{/if}
+
 				<div class="form-actions">
 					<Button type="button" variant="outline" onclick={cerrarModal}>Cancelar</Button>
-					<Button type="submit" disabled={enviando}>
+					<Button
+						type="submit"
+						disabled={enviando || (modo === 'crear' && (archivosBloqueados || archivos.some((archivo) => !archivo.tipo)))}
+					>
 						{enviando ? 'Guardando…' : modo === 'editar' ? 'Guardar cambios' : 'Crear cliente'}
 					</Button>
 				</div>

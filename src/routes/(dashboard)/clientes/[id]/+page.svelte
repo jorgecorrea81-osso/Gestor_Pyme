@@ -1,6 +1,8 @@
 <script>
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import ArchivosCliente from '#lib/components/ArchivosCliente.svelte';
+	import { etiquetaTipo } from '#lib/archivos-cliente';
 	import { etiquetaEstado, formatearDinero, formatearFecha } from '#lib/formato';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -18,6 +20,10 @@
 
 	const cliente = $derived(data.cliente);
 	const totales = $derived(data.totales);
+	/** @type {{ id: string, file: File, tipo: string }[]} */
+	let archivosNuevos = $state([]);
+	let archivosBloqueados = $state(false);
+	let enviandoArchivos = $state(false);
 
 	const kpis = $derived([
 		{ etiqueta: 'Facturado', valor: totales.facturado },
@@ -26,6 +32,32 @@
 	]);
 
 </script>
+
+<style>
+	.documento-lista {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.documento-lista li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding-bottom: 0.75rem;
+		border-bottom: 1px solid var(--border);
+	}
+
+	.documento-lista li:last-child {
+		padding-bottom: 0;
+		border-bottom: 0;
+	}
+</style>
 
 <svelte:head>
 	<title>{cliente.nombre} · Clientes · GestorPyme</title>
@@ -96,6 +128,93 @@
 				<dd>{cliente.notas || '—'}</dd>
 			</div>
 		</dl>
+		</CardContent>
+	</Card>
+
+	<Card>
+		<CardHeader>
+			<CardTitle><h2 class="section-title">Documentos</h2></CardTitle>
+		</CardHeader>
+		<CardContent class="grid gap-4">
+			{#if form?.accion === 'agregarArchivos' || form?.accion === 'eliminarArchivo'}
+				{#if form.errors?.archivos}
+					<p class="notice notice-error">{form.errors.archivos}</p>
+				{/if}
+				{#if form.flash}
+					<p class="notice {form.archivosFallidos?.length ? 'notice-warn' : 'notice-ok'}">{form.flash}</p>
+				{/if}
+			{/if}
+
+			{#if data.archivos.length === 0}
+				<p class="page-lead">Este cliente no tiene documentos.</p>
+			{:else}
+				<ul class="documento-lista">
+					{#each data.archivos as archivo (archivo.id)}
+						<li>
+							<div class="min-w-0">
+								<p>{etiquetaTipo(archivo.tipo)}</p>
+								<p class="break-all">{archivo.nombreOriginal}</p>
+								<p class="muted">{formatearFecha(archivo.creadoEn)}</p>
+							</div>
+							<div class="actions">
+								<Button
+									variant="outline"
+									size="sm"
+									href={resolve('/clientes/[id]/archivos/[archivoId]', {
+										id: cliente.id,
+										archivoId: archivo.id
+									})}
+									target="_blank"
+									rel="noopener"
+								>
+									Ver/Descargar
+								</Button>
+								<form
+									method="POST"
+									action="?/eliminarArchivo"
+									use:enhance={({ cancel }) => {
+										if (!confirm('¿Eliminar este documento?')) cancel();
+									}}
+								>
+									<input type="hidden" name="archivoId" value={archivo.id} />
+									<Button type="submit" variant="destructive" size="sm">Eliminar</Button>
+								</form>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+
+			<form
+				method="POST"
+				enctype="multipart/form-data"
+				action="?/agregarArchivos"
+				class="grid gap-3"
+				use:enhance={() => {
+					enviandoArchivos = true;
+					return async ({ result, update }) => {
+						await update();
+						enviandoArchivos = false;
+						if (result.type === 'success') archivosNuevos = [];
+						else archivosNuevos = [...archivosNuevos];
+					};
+				}}
+			>
+				<ArchivosCliente
+					bind:archivos={archivosNuevos}
+					bind:bloqueado={archivosBloqueados}
+					existentes={data.archivos.length}
+					errorServidor={form?.accion === 'agregarArchivos' ? (form.errors?.archivos ?? '') : ''}
+				/>
+				{#if data.archivos.length < 5}
+					<Button
+						type="submit"
+						disabled={enviandoArchivos || archivosBloqueados || archivosNuevos.length === 0 || archivosNuevos.some((archivo) => !archivo.tipo)}
+					>
+						{enviandoArchivos ? 'Guardando…' : 'Agregar documentos'}
+					</Button>
+				{/if}
+			</form>
 		</CardContent>
 	</Card>
 

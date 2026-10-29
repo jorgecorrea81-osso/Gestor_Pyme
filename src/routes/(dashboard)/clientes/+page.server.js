@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { Prisma } from '@prisma/client';
 import { erroresCliente, validarCliente, valoresCliente } from '#lib/server/cliente';
+import { leerArchivos, subirArchivosCliente } from '#lib/server/archivos';
 import { prisma } from '#lib/server/prisma';
 import { ESTADOS_CUENTA, avisoSaldoPendiente, saldoPendienteCliente } from '#lib/server/saldo';
 
@@ -67,19 +68,38 @@ function rfcDuplicado(error, accion, values) {
 /** @type {import('./$types').Actions} */
 export const actions = {
 	crear: async ({ request }) => {
-		const values = valoresCliente(await request.formData());
+		const formData = await request.formData();
+		const values = valoresCliente(formData);
 		const parsed = validarCliente(values);
 		if (!parsed.success) return rechazar('crear', values, parsed.error);
 
+		const archivos = leerArchivos(formData, 0);
+		if (!archivos.ok) {
+			return fail(400, {
+				accion: 'crear',
+				errors: { archivos: archivos.error },
+				values
+			});
+		}
+
+		/** @type {{ id: string }} */
+		let cliente;
 		try {
-			await prisma.cliente.create({ data: parsed.data });
+			cliente = await prisma.cliente.create({ data: parsed.data });
 		} catch (error) {
 			const duplicado = rfcDuplicado(error, 'crear', values);
 			if (duplicado) return duplicado;
 			throw error;
 		}
 
-		return { flash: 'Cliente creado.', accion: 'crear' };
+		const fallos = await subirArchivosCliente(cliente.id, archivos.archivos);
+		return {
+			flash: fallos.length
+				? `Cliente creado. No se pudo subir: ${fallos.join(', ')}.`
+				: 'Cliente creado.',
+			accion: 'crear',
+			archivosFallidos: fallos
+		};
 	},
 
 	editar: async ({ request }) => {

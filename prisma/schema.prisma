@@ -21,6 +21,21 @@ model Cliente {
   actualizadoEn DateTime     @updatedAt
   cotizaciones  Cotizacion[]
   pagos         Pago[]
+  archivos      ArchivoCliente[]
+}
+
+model ArchivoCliente {
+  id             String   @id @default(cuid())
+  clienteId      String
+  cliente        Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  tipo           String
+  nombreOriginal String
+  ruta           String
+  tamano         Int
+  mimeType       String
+  creadoEn       DateTime @default(now())
+
+  @@index([clienteId])
 }
 
 model Cotizacion {

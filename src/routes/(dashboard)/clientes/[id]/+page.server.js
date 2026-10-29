@@ -1,4 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { eliminarArchivoGuardado, leerArchivos, subirArchivosCliente } from '#lib/server/archivos';
 import { prisma } from '#lib/server/prisma';
 import {
 	ESTADOS_CUENTA,
@@ -23,7 +24,8 @@ export async function load({ params }) {
 			cotizaciones: {
 				orderBy: { fecha: 'desc' },
 				include: { pagos: true, aplicaciones: true }
-			}
+			},
+			archivos: { orderBy: { creadoEn: 'desc' } }
 		}
 	});
 
@@ -74,6 +76,12 @@ export async function load({ params }) {
 			creadoEn: cliente.creadoEn.toISOString()
 		},
 		cotizaciones,
+		archivos: cliente.archivos.map((archivo) => ({
+			id: archivo.id,
+			tipo: archivo.tipo,
+			nombreOriginal: archivo.nombreOriginal,
+			creadoEn: archivo.creadoEn.toISOString()
+		})),
 		totales: {
 			facturado,
 			cobrado,
@@ -135,5 +143,51 @@ export const actions = {
 		});
 
 		redirect(303, '/clientes');
+	},
+
+	agregarArchivos: async ({ request, params }) => {
+		const cliente = await prisma.cliente.findUnique({
+			where: { id: params.id },
+			include: { _count: { select: { archivos: true } } }
+		});
+		if (!cliente) error(404, 'Cliente no encontrado');
+
+		const formData = await request.formData();
+		const archivos = leerArchivos(formData, cliente._count.archivos);
+		if (!archivos.ok) {
+			return fail(400, { accion: 'agregarArchivos', errors: { archivos: archivos.error } });
+		}
+		if (archivos.archivos.length === 0) {
+			return fail(400, { accion: 'agregarArchivos', errors: { archivos: 'Selecciona al menos un archivo.' } });
+		}
+
+		const fallos = await subirArchivosCliente(cliente.id, archivos.archivos);
+		return {
+			accion: 'agregarArchivos',
+			archivosFallidos: fallos,
+			flash: fallos.length ? `No se pudo subir: ${fallos.join(', ')}.` : 'Documentos guardados.'
+		};
+	},
+
+	eliminarArchivo: async ({ request, params }) => {
+		const archivoId = String((await request.formData()).get('archivoId') ?? '');
+		const archivo = await prisma.archivoCliente.findFirst({
+			where: { id: archivoId, clienteId: params.id }
+		});
+		if (!archivo) {
+			return fail(400, { accion: 'eliminarArchivo', errors: { archivos: 'No se encontró el documento.' } });
+		}
+
+		try {
+			await eliminarArchivoGuardado(archivo);
+		} catch (error) {
+			console.error('[archivos] No se pudo eliminar', error instanceof Error ? error.message : 'error');
+			return fail(400, {
+				accion: 'eliminarArchivo',
+				errors: { archivos: 'No se pudo eliminar el documento.' }
+			});
+		}
+
+		return { accion: 'eliminarArchivo', flash: 'Documento eliminado.' };
 	}
 };
