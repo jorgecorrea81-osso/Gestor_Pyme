@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { sendEmail } from '#lib/email';
+import { archivoPdfCorreo } from '#lib/server/pdf-cotizacion';
 import { redondear } from '#lib/cotizacion';
 import { templateCotizacionEnviada } from '#lib/emailTemplates';
 import {
@@ -164,17 +165,32 @@ export const actions = {
 				},
 				conceptos: filas
 			});
+			const { archivo, aviso } = await archivoPdfCorreo({
+				numero: guardada.numero,
+				estado,
+				fecha: fechaPrisma(parsed.data.fecha),
+				vencimiento: guardada.vencimiento,
+				subtotal,
+				iva,
+				total,
+				cliente,
+				conceptos: filas
+			});
 			const { ok, error: errorCorreo } = await sendEmail({
 				to: cliente.correo,
 				subject: `Cotización ${guardada.numero} — ${total} MXN`,
-				html
+				html,
+				attachments: archivo ? [archivo] : undefined
 			});
+			const notaCorreo = ok
+				? `Correo enviado a ${cliente.correo}`
+				: `Error al enviar correo: ${errorCorreo}`;
 			await prisma.historialCot.create({
 				data: {
 					cotizacionId: params.id,
 					estadoAnterior: 'BORRADOR',
 					estadoNuevo: 'ENVIADA',
-					nota: ok ? `Correo enviado a ${cliente.correo}` : `Error al enviar correo: ${errorCorreo}`
+					nota: aviso ? `${notaCorreo}. Sin PDF adjunto: ${aviso}` : notaCorreo
 				}
 			});
 			if (!ok) redirect(303, `/cotizaciones/${params.id}?aviso=correo`);

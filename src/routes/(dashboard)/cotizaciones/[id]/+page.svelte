@@ -107,13 +107,20 @@
 				{/if}
 			</p>
 		</div>
-		{#if cotizacion.estado === 'BORRADOR' || data.transiciones.length > 0}
-			<div class="actions">
-				{#if cotizacion.estado === 'BORRADOR'}
-					<Button variant="outline" href={resolve('/cotizaciones/[id]/editar', { id: cotizacion.id })}>
-						Editar borrador
-					</Button>
-				{/if}
+		<div class="actions">
+			<Button
+				variant="outline"
+				href={resolve('/cotizaciones/[id]/pdf', { id: cotizacion.id })}
+				target="_blank"
+				rel="noopener"
+			>
+				Descargar PDF
+			</Button>
+			{#if cotizacion.estado === 'BORRADOR'}
+				<Button variant="outline" href={resolve('/cotizaciones/[id]/editar', { id: cotizacion.id })}>
+					Editar borrador
+				</Button>
+			{/if}
 				{#each data.transiciones as destino (destino)}
 					<form method="POST" action="?/cambiarEstado" use:enhance>
 						<input type="hidden" name="estado" value={destino} />
@@ -122,8 +129,7 @@
 						</Button>
 					</form>
 				{/each}
-			</div>
-		{/if}
+		</div>
 	</div>
 
 	{#if form?.error}

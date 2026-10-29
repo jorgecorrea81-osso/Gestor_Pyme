@@ -4,15 +4,28 @@ import { Resend } from 'resend';
 const resend = new Resend(RESEND_API_KEY);
 
 /**
- * @param {{ to: string, subject: string, html: string }} mensaje
+ * @param {{
+ *   to: string,
+ *   subject: string,
+ *   html: string,
+ *   attachments?: { filename: string, content: Buffer }[]
+ * }} mensaje
  */
-export async function sendEmail({ to, subject, html }) {
+export async function sendEmail({ to, subject, html, attachments }) {
 	try {
 		const { data, error } = await resend.emails.send({
 			from: FROM_EMAIL,
 			to: [to],
 			subject,
-			html
+			html,
+			...(attachments?.length
+				? {
+						attachments: attachments.map((adjunto) => ({
+							filename: adjunto.filename,
+							content: adjunto.content
+						}))
+					}
+				: {})
 		});
 
 		if (error) {
