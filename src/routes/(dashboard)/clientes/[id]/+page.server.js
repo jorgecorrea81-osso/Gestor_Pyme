@@ -1,11 +1,16 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { redondear } from '#lib/cotizacion';
+import { formatearDinero } from '#lib/formato';
 import { eliminarArchivoGuardado, leerArchivos, subirArchivosCliente } from '#lib/server/archivos';
 import { prisma } from '#lib/server/prisma';
 import {
 	ESTADOS_CUENTA,
+	avisoSaldoAFavor,
 	avisoSaldoPendiente,
+	creditoSinAplicar,
 	desgloseSaldo,
 	errorDesactivarConSaldo,
+	repartirCreditoEnPagos,
 	saldoPendienteCliente
 } from '#lib/server/saldo';
 
@@ -25,26 +30,33 @@ export async function load({ params }) {
 				orderBy: { fecha: 'desc' },
 				include: { pagos: true, aplicaciones: true }
 			},
-			pagos: { include: { aplicaciones: { select: { monto: true } } } },
+			pagos: {
+				orderBy: { fecha: 'desc' },
+				include: {
+					aplicaciones: { select: { monto: true } },
+					cotizacion: { select: { id: true, numero: true } }
+				}
+			},
 			archivos: { orderBy: { creadoEn: 'desc' } }
 		}
 	});
 
 	if (!cliente) error(404, 'Cliente no encontrado');
 
-	const saldoPendiente = saldoPendienteCliente(cliente.cotizaciones, cliente.pagos);
+	const saldoPendiente = saldoPendienteCliente(cliente.cotizaciones);
+	const saldoAFavor = creditoSinAplicar(cliente.pagos);
 
 	let facturado = 0;
 	let cobrado = 0;
 
 	const cotizaciones = cliente.cotizaciones.map((cotizacion) => {
 		const total = monto(cotizacion.total);
-		const cobradoEnFactura = desgloseSaldo(cotizacion).pagado;
+		const desglose = desgloseSaldo(cotizacion);
 		const pagado = monto(cotizacion.pagos.reduce((suma, pago) => suma + Number(pago.monto), 0));
 
 		if (ESTADOS_FACTURADOS.has(cotizacion.estado)) {
 			facturado += total;
-			cobrado += cobradoEnFactura;
+			cobrado += desglose.pagado;
 		}
 
 		return {
@@ -54,9 +66,18 @@ export async function load({ params }) {
 			fecha: cotizacion.fecha.toISOString(),
 			vencimiento: cotizacion.vencimiento ? cotizacion.vencimiento.toISOString() : null,
 			total,
-			pagado
+			pagado,
+			saldoFactura: desglose.saldoPendiente
 		};
 	});
+
+	const facturasAbiertas = cotizaciones
+		.filter((cotizacion) => cotizacion.estado === 'FACTURADA' && cotizacion.saldoFactura > 0)
+		.map((cotizacion) => ({
+			id: cotizacion.id,
+			numero: cotizacion.numero,
+			saldoFactura: cotizacion.saldoFactura
+		}));
 
 	facturado = monto(facturado);
 	cobrado = monto(cobrado);
@@ -73,10 +94,23 @@ export async function load({ params }) {
 			notas: cliente.notas,
 			activo: cliente.activo,
 			saldoPendiente,
+			saldoAFavor,
 			avisoSaldo: saldoPendiente > 0 ? avisoSaldoPendiente(saldoPendiente) : '',
+			avisoAFavor: saldoAFavor > 0 ? avisoSaldoAFavor(saldoAFavor) : '',
 			creadoEn: cliente.creadoEn.toISOString()
 		},
 		cotizaciones,
+		facturasAbiertas,
+		pagos: cliente.pagos.map((pago) => ({
+			id: pago.id,
+			fecha: pago.fecha.toISOString(),
+			monto: monto(pago.monto),
+			metodo: pago.metodo,
+			referencia: pago.referencia,
+			cotizacion: pago.cotizacion
+				? { id: pago.cotizacion.id, numero: pago.cotizacion.numero }
+				: null
+		})),
 		archivos: cliente.archivos.map((archivo) => ({
 			id: archivo.id,
 			tipo: archivo.tipo,
@@ -86,7 +120,8 @@ export async function load({ params }) {
 		totales: {
 			facturado,
 			cobrado,
-			pendiente: saldoPendiente
+			pendiente: saldoPendiente,
+			aFavor: saldoAFavor
 		}
 	};
 }
@@ -101,14 +136,13 @@ export const actions = {
 					cotizaciones: {
 						where: { estado: { in: ESTADOS_CUENTA } },
 						include: { aplicaciones: true }
-					},
-					pagos: { include: { aplicaciones: { select: { monto: true } } } }
+					}
 				}
 			});
 			if (!cliente) return { tipo: 'missing' };
 			if (!cliente.activo) return { tipo: 'inactivo' };
 
-			const saldo = saldoPendienteCliente(cliente.cotizaciones, cliente.pagos);
+			const saldo = saldoPendienteCliente(cliente.cotizaciones);
 			if (saldo > 0) return { tipo: 'saldo', saldo };
 
 			await tx.cliente.update({
@@ -145,6 +179,87 @@ export const actions = {
 		});
 
 		redirect(303, '/clientes');
+	},
+
+	aplicarCredito: async ({ request, params }) => {
+		const formData = await request.formData();
+		const cotizacionId = String(formData.get('cotizacionId') ?? '').trim();
+		const montoSolicitado = redondear(Number(String(formData.get('monto') ?? '').replace(',', '.')));
+
+		if (!cotizacionId) {
+			return fail(400, {
+				accion: 'aplicarCredito',
+				errors: { credito: 'Elige la factura a la que aplicarás el crédito.' }
+			});
+		}
+		if (!Number.isFinite(montoSolicitado) || montoSolicitado <= 0) {
+			return fail(400, {
+				accion: 'aplicarCredito',
+				errors: { credito: 'Indica un monto válido mayor a cero.' }
+			});
+		}
+
+		try {
+			const aplicado = await prisma.$transaction(async (tx) => {
+				const cotizacion = await tx.cotizacion.findFirst({
+					where: { id: cotizacionId, clienteId: params.id },
+					include: { aplicaciones: true }
+				});
+				if (!cotizacion) throw new Error('factura');
+				if (cotizacion.estado !== 'FACTURADA') throw new Error('estado');
+
+				const pendiente = desgloseSaldo(cotizacion).saldoPendiente;
+				if (pendiente <= 0) throw new Error('saldada');
+
+				const pagos = await tx.pago.findMany({
+					where: { clienteId: params.id },
+					include: { aplicaciones: { select: { monto: true } } },
+					orderBy: { fecha: 'asc' }
+				});
+				const credito = creditoSinAplicar(pagos);
+				if (credito <= 0) throw new Error('credito');
+
+				const aplicar = redondear(Math.min(montoSolicitado, pendiente, credito));
+				if (aplicar <= 0) throw new Error('monto');
+				if (montoSolicitado - aplicar > 0.009) throw new Error('exceso');
+
+				const partes = repartirCreditoEnPagos(pagos, aplicar);
+				const totalPartes = redondear(partes.reduce((suma, parte) => suma + parte.monto, 0));
+				if (totalPartes !== aplicar) throw new Error('reparto');
+
+				for (const parte of partes) {
+					await tx.aplicacionPago.create({
+						data: {
+							pagoId: parte.pagoId,
+							cotizacionId: cotizacion.id,
+							monto: parte.monto
+						}
+					});
+				}
+
+				return aplicar;
+			});
+
+			return {
+				accion: 'aplicarCredito',
+				flash: `Se aplicaron ${formatearDinero(aplicado)} del saldo a favor.`
+			};
+		} catch (causa) {
+			const codigo = causa instanceof Error ? causa.message : '';
+			const mensajes = {
+				factura: 'No se encontró esa factura para este cliente.',
+				estado: 'Solo se puede aplicar crédito a cotizaciones facturadas.',
+				saldada: 'Esa factura ya no tiene saldo pendiente.',
+				credito: 'Este cliente no tiene saldo a favor disponible.',
+				monto: 'El monto a aplicar no es válido.',
+				exceso: 'El monto supera el saldo pendiente de la factura o el crédito disponible.',
+				reparto: 'No se pudo repartir el crédito entre los pagos disponibles.'
+			};
+			return fail(400, {
+				accion: 'aplicarCredito',
+				errors: { credito: mensajes[codigo] ?? 'No se pudo aplicar el crédito.' }
+			});
+		}
 	},
 
 	agregarArchivos: async ({ request, params }) => {

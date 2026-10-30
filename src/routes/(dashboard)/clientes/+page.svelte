@@ -6,7 +6,7 @@
 	import { formatearFecha } from '#lib/formato';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
 	import { Dialog, DialogContent, DialogHeader, DialogTitle } from '#lib/components/ui/dialog/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -164,101 +164,193 @@
 			</label>
 		</div>
 
-		<Table class="min-w-[52rem]">
-			<TableHeader>
-				<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
-					<TableHead class="text-[var(--color-primary-dark)]">Nombre</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Empresa</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">RFC</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Correo</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Teléfono</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Fecha de alta</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Acciones</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{#if visibles.length === 0}
-					<TableRow>
-						<TableCell class="empty whitespace-normal" colspan={7}>
-							{data.clientes.some((cliente) => mostrarInactivos || cliente.activo)
-								? 'Ningún cliente coincide con la búsqueda.'
-								: 'Todavía no hay clientes activos.'}
-						</TableCell>
+		<div class="tabla-escritorio">
+			<Table class="min-w-[52rem]">
+				<TableHeader>
+					<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+						<TableHead class="text-[var(--color-primary-dark)]">Nombre</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Empresa</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">RFC</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Correo</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Teléfono</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Fecha de alta</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Acciones</TableHead>
 					</TableRow>
-				{:else}
-					{#each visibles as cliente (cliente.id)}
+				</TableHeader>
+				<TableBody>
+					{#if visibles.length === 0}
 						<TableRow>
-							<TableCell class="whitespace-normal">
-								<div class="actions">
-									<a class="link" href={resolve('/clientes/[id]', { id: cliente.id })}>
-										{cliente.nombre}
-									</a>
-									{#if !cliente.activo}
-										<Badge variant="outline" class="badge badge-inactivo">Inactivo</Badge>
-									{/if}
-									{#if !cliente.activo && cliente.saldoPendiente > 0}
-										<Badge
-											variant="outline"
-											class="border-transparent bg-[var(--color-highlight-soft)] text-[var(--color-ink)]"
-										>
-											Saldo pendiente
-										</Badge>
-									{/if}
-								</div>
-							</TableCell>
-							<TableCell class="whitespace-normal">{cliente.empresa || '—'}</TableCell>
-							<TableCell class="whitespace-normal">{cliente.rfc || '—'}</TableCell>
-							<TableCell class="whitespace-normal">{cliente.correo}</TableCell>
-							<TableCell class="whitespace-normal">{cliente.telefono || '—'}</TableCell>
-							<TableCell class="whitespace-normal">{formatearFecha(cliente.creadoEn)}</TableCell>
-							<TableCell class="whitespace-normal">
-								<div class="actions">
-									<Button variant="outline" size="sm" href={resolve('/clientes/[id]', { id: cliente.id })}>
-										Ver
-									</Button>
-									{#if cliente.activo}
-										<Button type="button" variant="outline" size="sm" onclick={() => abrirEditar(cliente)}>
-											Editar
-										</Button>
-										<form
-											method="POST"
-											action={`${resolve('/clientes/[id]', { id: cliente.id })}?/desactivar`}
-											use:enhance={({ cancel }) => {
-												if (!confirm('¿Desactivar este cliente? Dejará de aparecer en el listado.')) {
-													cancel();
-												}
-											}}
-										>
-											<span class="inline-flex" title={cliente.avisoSaldo || undefined}>
-												<Button
-													type="submit"
-													variant="outline"
-													size="sm"
-													disabled={cliente.saldoPendiente > 0}
-												>
-													Desactivar
-												</Button>
-											</span>
-										</form>
-									{:else}
-										<form
-											method="POST"
-											action={`${resolve('/clientes/[id]', { id: cliente.id })}?/reactivar`}
-											use:enhance
-										>
-											<Button type="submit" variant="outline" size="sm">Reactivar</Button>
-										</form>
-									{/if}
-								</div>
-								{#if cliente.activo && cliente.saldoPendiente > 0}
-									<p class="muted">{cliente.avisoSaldo}</p>
-								{/if}
+							<TableCell class="empty whitespace-normal" colspan={7}>
+								{data.clientes.some((cliente) => mostrarInactivos || cliente.activo)
+									? 'Ningún cliente coincide con la búsqueda.'
+									: 'Todavía no hay clientes activos.'}
 							</TableCell>
 						</TableRow>
-					{/each}
-				{/if}
-			</TableBody>
-		</Table>
+					{:else}
+						{#each visibles as cliente (cliente.id)}
+							<TableRow>
+								<TableCell class="whitespace-normal">
+									<div class="actions">
+										<a class="link" href={resolve('/clientes/[id]', { id: cliente.id })}>
+											{cliente.nombre}
+										</a>
+										{#if !cliente.activo}
+											<Badge variant="outline" class="badge badge-inactivo">Inactivo</Badge>
+										{/if}
+										{#if !cliente.activo && cliente.saldoPendiente > 0}
+											<Badge
+												variant="outline"
+												class="border-transparent bg-[var(--color-highlight-soft)] text-[var(--color-ink)]"
+											>
+												Saldo pendiente
+											</Badge>
+										{/if}
+									</div>
+								</TableCell>
+								<TableCell class="whitespace-normal">{cliente.empresa || '—'}</TableCell>
+								<TableCell class="whitespace-normal">{cliente.rfc || '—'}</TableCell>
+								<TableCell class="whitespace-normal">{cliente.correo}</TableCell>
+								<TableCell class="whitespace-normal">{cliente.telefono || '—'}</TableCell>
+								<TableCell class="whitespace-normal">{formatearFecha(cliente.creadoEn)}</TableCell>
+								<TableCell class="whitespace-normal">
+									<div class="actions">
+										<Button variant="outline" size="sm" href={resolve('/clientes/[id]', { id: cliente.id })}>
+											Ver
+										</Button>
+										{#if cliente.activo}
+											<Button type="button" variant="outline" size="sm" onclick={() => abrirEditar(cliente)}>
+												Editar
+											</Button>
+											<form
+												method="POST"
+												action={`${resolve('/clientes/[id]', { id: cliente.id })}?/desactivar`}
+												use:enhance={({ cancel }) => {
+													if (!confirm('¿Desactivar este cliente? Dejará de aparecer en el listado.')) {
+														cancel();
+													}
+												}}
+											>
+												<span class="inline-flex" title={cliente.avisoSaldo || undefined}>
+													<Button
+														type="submit"
+														variant="outline"
+														size="sm"
+														disabled={cliente.saldoPendiente > 0}
+													>
+														Desactivar
+													</Button>
+												</span>
+											</form>
+										{:else}
+											<form
+												method="POST"
+												action={`${resolve('/clientes/[id]', { id: cliente.id })}?/reactivar`}
+												use:enhance
+											>
+												<Button type="submit" variant="outline" size="sm">Reactivar</Button>
+											</form>
+										{/if}
+									</div>
+									{#if cliente.activo && cliente.saldoPendiente > 0}
+										<p class="muted">{cliente.avisoSaldo}</p>
+									{/if}
+								</TableCell>
+							</TableRow>
+						{/each}
+					{/if}
+				</TableBody>
+			</Table>
+		</div>
+
+		<div class="lista-movil">
+			{#if visibles.length === 0}
+				<p class="empty">
+					{data.clientes.some((cliente) => mostrarInactivos || cliente.activo)
+						? 'Ningún cliente coincide con la búsqueda.'
+						: 'Todavía no hay clientes activos.'}
+				</p>
+			{:else}
+				{#each visibles as cliente (cliente.id)}
+					<Card class="lista-movil-card shadow-none">
+						<CardHeader class="gap-2">
+							<CardTitle class="text-base">
+								<a class="link" href={resolve('/clientes/[id]', { id: cliente.id })}>{cliente.nombre}</a>
+							</CardTitle>
+							<div class="actions">
+								{#if !cliente.activo}
+									<Badge variant="outline" class="badge badge-inactivo">Inactivo</Badge>
+								{/if}
+								{#if cliente.saldoPendiente > 0}
+									<Badge
+										variant="outline"
+										class="border-transparent bg-[var(--color-highlight-soft)] text-[var(--color-ink)]"
+									>
+										Saldo pendiente
+									</Badge>
+								{/if}
+							</div>
+						</CardHeader>
+						<CardContent>
+							<dl class="lista-movil-meta">
+								<div>
+									<dt>Empresa</dt>
+									<dd>{cliente.empresa || '—'}</dd>
+								</div>
+								<div>
+									<dt>RFC</dt>
+									<dd>{cliente.rfc || '—'}</dd>
+								</div>
+								<div>
+									<dt>Correo</dt>
+									<dd>{cliente.correo}</dd>
+								</div>
+							</dl>
+							{#if cliente.activo && cliente.saldoPendiente > 0}
+								<p class="muted">{cliente.avisoSaldo}</p>
+							{/if}
+							<div class="lista-movil-acciones">
+								<Button variant="outline" size="sm" href={resolve('/clientes/[id]', { id: cliente.id })}>
+									Ver
+								</Button>
+								{#if cliente.activo}
+									<Button type="button" variant="outline" size="sm" onclick={() => abrirEditar(cliente)}>
+										Editar
+									</Button>
+									<form
+										method="POST"
+										action={`${resolve('/clientes/[id]', { id: cliente.id })}?/desactivar`}
+										use:enhance={({ cancel }) => {
+											if (!confirm('¿Desactivar este cliente? Dejará de aparecer en el listado.')) {
+												cancel();
+											}
+										}}
+									>
+										<span class="inline-flex" title={cliente.avisoSaldo || undefined}>
+											<Button
+												type="submit"
+												variant="outline"
+												size="sm"
+												disabled={cliente.saldoPendiente > 0}
+											>
+												Desactivar
+											</Button>
+										</span>
+									</form>
+								{:else}
+									<form
+										method="POST"
+										action={`${resolve('/clientes/[id]', { id: cliente.id })}?/reactivar`}
+										use:enhance
+									>
+										<Button type="submit" variant="outline" size="sm">Reactivar</Button>
+									</form>
+								{/if}
+							</div>
+						</CardContent>
+					</Card>
+				{/each}
+			{/if}
+		</div>
 
 		{#if filtrados.length > 0}
 			<div class="pager">

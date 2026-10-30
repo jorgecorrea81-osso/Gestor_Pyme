@@ -625,6 +625,42 @@ textarea {
 	background: var(--row-vencida);
 }
 
+.row-antiguedad-0-30 {
+	background: color-mix(in srgb, var(--color-accent) 10%, white);
+}
+
+.row-antiguedad-31-60 {
+	background: var(--color-highlight-soft);
+}
+
+.row-antiguedad-61-90 {
+	background: var(--row-vencida);
+}
+
+.row-antiguedad-90 {
+	background: #f8d7da;
+}
+
+.badge-antiguedad-0-30 {
+	background: color-mix(in srgb, var(--color-accent) 18%, white);
+	color: var(--color-primary-dark);
+}
+
+.badge-antiguedad-31-60 {
+	background: var(--color-highlight-soft);
+	color: #8a6a00;
+}
+
+.badge-antiguedad-61-90 {
+	background: var(--row-vencida);
+	color: #8a4b00;
+}
+
+.badge-antiguedad-90 {
+	background: #f8d7da;
+	color: #8a1f2b;
+}
+
 .badge {
 	display: inline-flex;
 	align-items: center;
@@ -992,6 +1028,55 @@ textarea {
 	}
 }
 
+.lista-movil {
+	display: none;
+}
+
+.lista-movil-card {
+	gap: 0;
+}
+
+.lista-movil-meta {
+	display: grid;
+	gap: 0.5rem;
+	margin: 0;
+}
+
+.lista-movil-meta div {
+	display: grid;
+	gap: 0.15rem;
+}
+
+.lista-movil-meta dt {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+}
+
+.lista-movil-meta dd {
+	margin: 0;
+}
+
+.lista-movil-acciones {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space);
+	margin-top: 0.75rem;
+}
+
+@media (min-width: 640px) {
+	.lista-movil {
+		display: none !important;
+	}
+
+	.tabla-escritorio {
+		display: block;
+	}
+}
+
 @media (max-width: 639px) {
 	.page-title,
 	.kpi-value {
@@ -999,6 +1084,20 @@ textarea {
 	}
 
 	.data {
-		min-width: 36rem;
+		min-width: 0;
+	}
+
+	.tabla-escritorio {
+		display: none;
+	}
+
+	.lista-movil {
+		display: grid;
+		gap: 0.75rem;
+		padding: calc(var(--space) * 2);
+	}
+
+	.lista-movil.is-flush {
+		padding: 0;
 	}
 }

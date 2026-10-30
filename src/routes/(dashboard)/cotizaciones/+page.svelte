@@ -3,7 +3,7 @@
 	import { claseEstado, etiquetaEstado, formatearDinero, formatearFecha } from '#lib/formato';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
+	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import {
 		Select,
@@ -108,52 +108,104 @@
 			</div>
 		</div>
 
-		<Table class="min-w-[48rem]">
-			<TableHeader>
-				<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
-					<TableHead class="text-[var(--color-primary-dark)]">Número</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Cliente</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Fecha</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Vencimiento</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Total</TableHead>
-					<TableHead class="text-[var(--color-primary-dark)]">Estado</TableHead>
-				</TableRow>
-			</TableHeader>
-			<TableBody>
-				{#if filtradas.length === 0}
-					<TableRow>
-						<TableCell class="empty whitespace-normal" colspan={6}>
-							{data.cotizaciones.length === 0
-								? 'Todavía no hay cotizaciones.'
-								: 'Ninguna cotización coincide con los filtros.'}
-						</TableCell>
+		<div class="tabla-escritorio">
+			<Table class="min-w-[48rem]">
+				<TableHeader>
+					<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+						<TableHead class="text-[var(--color-primary-dark)]">Número</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Cliente</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Fecha</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Vencimiento</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Total</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Estado</TableHead>
 					</TableRow>
-				{:else}
-					{#each filtradas as cotizacion (cotizacion.id)}
+				</TableHeader>
+				<TableBody>
+					{#if filtradas.length === 0}
 						<TableRow>
-							<TableCell class="whitespace-normal">
+							<TableCell class="empty whitespace-normal" colspan={6}>
+								{data.cotizaciones.length === 0
+									? 'Todavía no hay cotizaciones.'
+									: 'Ninguna cotización coincide con los filtros.'}
+							</TableCell>
+						</TableRow>
+					{:else}
+						{#each filtradas as cotizacion (cotizacion.id)}
+							<TableRow>
+								<TableCell class="whitespace-normal">
+									<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
+										{cotizacion.numero}
+									</a>
+								</TableCell>
+								<TableCell class="whitespace-normal">
+									<div>{cotizacion.cliente.nombre}</div>
+									{#if cotizacion.cliente.empresa}
+										<div class="muted">{cotizacion.cliente.empresa}</div>
+									{/if}
+								</TableCell>
+								<TableCell class="whitespace-normal">{formatearFecha(cotizacion.fecha)}</TableCell>
+								<TableCell class="whitespace-normal">{formatearFecha(cotizacion.vencimiento)}</TableCell>
+								<TableCell class="whitespace-normal">{formatearDinero(cotizacion.total)}</TableCell>
+								<TableCell class="whitespace-normal">
+									<Badge variant="outline" class={claseEstado(cotizacion.estado)}>
+										{etiquetaEstado(cotizacion.estado)}
+									</Badge>
+								</TableCell>
+							</TableRow>
+						{/each}
+					{/if}
+				</TableBody>
+			</Table>
+		</div>
+
+		<div class="lista-movil">
+			{#if filtradas.length === 0}
+				<p class="empty">
+					{data.cotizaciones.length === 0
+						? 'Todavía no hay cotizaciones.'
+						: 'Ninguna cotización coincide con los filtros.'}
+				</p>
+			{:else}
+				{#each filtradas as cotizacion (cotizacion.id)}
+					<Card class="lista-movil-card shadow-none">
+						<CardHeader class="gap-2">
+							<CardTitle class="text-base">
 								<a class="link" href={resolve('/cotizaciones/[id]', { id: cotizacion.id })}>
 									{cotizacion.numero}
 								</a>
-							</TableCell>
-							<TableCell class="whitespace-normal">
-								<div>{cotizacion.cliente.nombre}</div>
-								{#if cotizacion.cliente.empresa}
-									<div class="muted">{cotizacion.cliente.empresa}</div>
-								{/if}
-							</TableCell>
-							<TableCell class="whitespace-normal">{formatearFecha(cotizacion.fecha)}</TableCell>
-							<TableCell class="whitespace-normal">{formatearFecha(cotizacion.vencimiento)}</TableCell>
-							<TableCell class="whitespace-normal">{formatearDinero(cotizacion.total)}</TableCell>
-							<TableCell class="whitespace-normal">
-								<Badge variant="outline" class={claseEstado(cotizacion.estado)}>
-									{etiquetaEstado(cotizacion.estado)}
-								</Badge>
-							</TableCell>
-						</TableRow>
-					{/each}
-				{/if}
-			</TableBody>
-		</Table>
+							</CardTitle>
+							<Badge variant="outline" class={claseEstado(cotizacion.estado)}>
+								{etiquetaEstado(cotizacion.estado)}
+							</Badge>
+						</CardHeader>
+						<CardContent>
+							<dl class="lista-movil-meta">
+								<div>
+									<dt>Cliente</dt>
+									<dd>
+										{cotizacion.cliente.nombre}
+										{#if cotizacion.cliente.empresa}
+											<span class="muted"> · {cotizacion.cliente.empresa}</span>
+										{/if}
+									</dd>
+								</div>
+								<div>
+									<dt>Fecha</dt>
+									<dd>{formatearFecha(cotizacion.fecha)}</dd>
+								</div>
+								<div>
+									<dt>Vencimiento</dt>
+									<dd>{formatearFecha(cotizacion.vencimiento)}</dd>
+								</div>
+								<div>
+									<dt>Total</dt>
+									<dd class="amount">{formatearDinero(cotizacion.total)}</dd>
+								</div>
+							</dl>
+						</CardContent>
+					</Card>
+				{/each}
+			{/if}
+		</div>
 	</Card>
 </div>

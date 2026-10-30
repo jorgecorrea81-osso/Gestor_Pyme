@@ -3,10 +3,20 @@
 	import { resolve } from '$app/paths';
 	import ArchivosCliente from '#lib/components/ArchivosCliente.svelte';
 	import { etiquetaTipo } from '#lib/archivos-cliente';
+	import { etiquetaMetodo } from '#lib/cotizacion';
 	import { etiquetaEstado, formatearDinero, formatearFecha } from '#lib/formato';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import {
+		Select,
+		SelectContent,
+		SelectItem,
+		SelectTrigger,
+		SelectValue
+	} from '#lib/components/ui/select/index.js';
 	import {
 		Table,
 		TableBody,
@@ -24,12 +34,29 @@
 	let archivosNuevos = $state([]);
 	let archivosBloqueados = $state(false);
 	let enviandoArchivos = $state(false);
+	let enviandoCredito = $state(false);
+	let facturaCredito = $state('');
+	let montoCredito = $state('');
 
 	const kpis = $derived([
 		{ etiqueta: 'Facturado', valor: totales.facturado },
 		{ etiqueta: 'Cobrado', valor: totales.cobrado },
-		{ etiqueta: 'Pendiente', valor: totales.pendiente }
+		{ etiqueta: 'Pendiente', valor: totales.pendiente },
+		{ etiqueta: 'A favor', valor: totales.aFavor }
 	]);
+
+	const facturaSeleccionada = $derived(
+		data.facturasAbiertas.find((factura) => factura.id === facturaCredito) ?? null
+	);
+	const maximoAplicable = $derived(
+		Math.min(totales.aFavor, facturaSeleccionada?.saldoFactura ?? totales.aFavor)
+	);
+
+	$effect(() => {
+		if (data.facturasAbiertas.length === 1 && !facturaCredito) {
+			facturaCredito = data.facturasAbiertas[0].id;
+		}
+	});
 
 </script>
 
@@ -88,7 +115,7 @@
 		{/if}
 	</div>
 
-	<div class="kpi-grid kpi-grid-3">
+	<div class="kpi-grid kpi-grid-4">
 		{#each kpis as kpi (kpi.etiqueta)}
 			<Card class="kpi">
 				<p class="kpi-label">{kpi.etiqueta}</p>
@@ -96,6 +123,94 @@
 			</Card>
 		{/each}
 	</div>
+	<p class="page-lead">
+		La cartera pendiente solo baja con aplicaciones a facturas. El saldo a favor se muestra aparte y no se
+		resta automáticamente de la deuda.
+	</p>
+	{#if cliente.avisoAFavor}
+		<p class="notice notice-warn">{cliente.avisoAFavor}</p>
+	{/if}
+	{#if form?.accion === 'aplicarCredito' && form.flash}
+		<p class="notice notice-ok">{form.flash}</p>
+	{/if}
+	{#if form?.accion === 'aplicarCredito' && form.errors?.credito}
+		<p class="notice notice-error">{form.errors.credito}</p>
+	{/if}
+
+	{#if totales.aFavor > 0}
+		<Card>
+			<CardHeader>
+				<CardTitle><h2 class="section-title">Aplicar saldo a favor</h2></CardTitle>
+			</CardHeader>
+			<CardContent class="grid gap-3">
+				<p class="page-lead">
+					Disponible: {formatearDinero(totales.aFavor)} MXN. Elige una factura FACTURADA con saldo y el
+					monto a aplicar (no puede superar el crédito ni el pendiente de la factura).
+				</p>
+				{#if data.facturasAbiertas.length === 0}
+					<p class="page-lead">No hay facturas abiertas para aplicar este crédito.</p>
+				{:else}
+					<form
+						method="POST"
+						action="?/aplicarCredito"
+						class="grid gap-3 sm:grid-cols-3"
+						use:enhance={() => {
+							enviandoCredito = true;
+							return async ({ result, update }) => {
+								await update();
+								enviandoCredito = false;
+								if (result.type === 'success') {
+									montoCredito = '';
+								}
+							};
+						}}
+					>
+						<div class="grid gap-2">
+							<Label for="credito-factura">Factura</Label>
+							<Select type="single" name="cotizacionId" required bind:value={facturaCredito}>
+								<SelectTrigger id="credito-factura" class="w-full" aria-label="Factura">
+									<SelectValue placeholder="Elige una factura" />
+								</SelectTrigger>
+								<SelectContent>
+									{#each data.facturasAbiertas as factura (factura.id)}
+										<SelectItem
+											value={factura.id}
+											label={`${factura.numero} · pendiente ${formatearDinero(factura.saldoFactura)}`}
+										>
+											{factura.numero} · pendiente {formatearDinero(factura.saldoFactura)}
+										</SelectItem>
+									{/each}
+								</SelectContent>
+							</Select>
+						</div>
+						<div class="grid gap-2">
+							<Label for="credito-monto">Monto a aplicar</Label>
+							<Input
+								id="credito-monto"
+								name="monto"
+								type="number"
+								inputmode="decimal"
+								step="0.01"
+								min="0.01"
+								max={maximoAplicable || undefined}
+								required
+								bind:value={montoCredito}
+								placeholder={maximoAplicable ? String(maximoAplicable) : ''}
+							/>
+						</div>
+						<div class="flex items-end">
+							<Button
+								type="submit"
+								disabled={enviandoCredito || !facturaCredito || !montoCredito}
+							>
+								{enviandoCredito ? 'Aplicando…' : 'Aplicar crédito'}
+							</Button>
+						</div>
+					</form>
+				{/if}
+			</CardContent>
+		</Card>
+	{/if}
 
 	<Card>
 		<CardHeader>
@@ -252,6 +367,52 @@
 								<TableCell class="whitespace-normal">{formatearFecha(cotizacion.vencimiento)}</TableCell>
 								<TableCell class="whitespace-normal">{formatearDinero(cotizacion.total)}</TableCell>
 								<TableCell class="whitespace-normal">{formatearDinero(cotizacion.pagado)}</TableCell>
+							</TableRow>
+						{/each}
+					{/if}
+				</TableBody>
+			</Table>
+		</CardContent>
+	</Card>
+
+	<Card>
+		<CardHeader class="border-b">
+			<CardTitle><h2 class="section-title">Pagos</h2></CardTitle>
+		</CardHeader>
+		<CardContent class="px-0">
+			<Table class="min-w-[40rem]">
+				<TableHeader>
+					<TableRow class="bg-[var(--color-accent-soft)] hover:bg-[var(--color-accent-soft)]">
+						<TableHead class="text-[var(--color-primary-dark)]">Fecha</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Monto</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Método</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Referencia</TableHead>
+						<TableHead class="text-[var(--color-primary-dark)]">Cotización</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{#if data.pagos.length === 0}
+						<TableRow>
+							<TableCell class="empty whitespace-normal" colspan={5}>
+								Este cliente no tiene pagos registrados.
+							</TableCell>
+						</TableRow>
+					{:else}
+						{#each data.pagos as pago (pago.id)}
+							<TableRow>
+								<TableCell class="whitespace-normal">{formatearFecha(pago.fecha)}</TableCell>
+								<TableCell class="whitespace-normal">{formatearDinero(pago.monto)}</TableCell>
+								<TableCell class="whitespace-normal">{etiquetaMetodo(pago.metodo)}</TableCell>
+								<TableCell class="whitespace-normal">{pago.referencia || '—'}</TableCell>
+								<TableCell class="whitespace-normal">
+									{#if pago.cotizacion}
+										<a class="link" href={resolve('/cotizaciones/[id]', { id: pago.cotizacion.id })}>
+											{pago.cotizacion.numero}
+										</a>
+									{:else}
+										—
+									{/if}
+								</TableCell>
 							</TableRow>
 						{/each}
 					{/if}

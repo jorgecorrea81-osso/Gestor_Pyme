@@ -16,7 +16,7 @@ export async function load() {
 	const finMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 1);
 	const inicioGrafica = new Date(ahora.getFullYear(), ahora.getMonth() - 5, 1);
 
-	const [facturadasMes, pagosMes, cotsPendientes, pagosRegistrados, cotsActivas, grupos, pagosGrafica, ultimas] =
+	const [facturadasMes, pagosMes, cotsPendientes, cotsActivas, grupos, pagosGrafica, ultimas] =
 		await Promise.all([
 			prisma.cotizacion.findMany({
 				where: {
@@ -31,9 +31,6 @@ export async function load() {
 			prisma.cotizacion.findMany({
 				where: { estado: { in: ESTADOS_CUENTA } },
 				include: { aplicaciones: true, cliente: true }
-			}),
-			prisma.pago.findMany({
-				select: { clienteId: true, monto: true, aplicaciones: { select: { monto: true } } }
 			}),
 			prisma.cotizacion.count({
 				where: { estado: { in: ['ENVIADA', 'APROBADA', 'FACTURADA'] } }
@@ -57,7 +54,7 @@ export async function load() {
 		facturadasMes.reduce((suma, cotizacion) => suma + Number(cotizacion.total), 0)
 	);
 	const totalCobrado = redondear(pagosMes.reduce((suma, pago) => suma + Number(pago.monto), 0));
-	const saldos = saldosCartera(cotsPendientes, pagosRegistrados);
+	const saldos = saldosCartera(cotsPendientes);
 	const carteraPendiente = redondear(
 		[...saldos.values()].reduce((suma, item) => suma + item.saldoPendiente, 0)
 	);

@@ -1,9 +1,10 @@
 import { fail } from '@sveltejs/kit';
+import { RANGOS_ANTIGUEDAD, rangoAntiguedad } from '#lib/antiguedad';
 import { redondear } from '#lib/cotizacion';
 import { sendEmail } from '#lib/email';
 import { templateRecordatorioPago } from '#lib/emailTemplates';
 import { prisma } from '#lib/server/prisma';
-import { ESTADOS_CUENTA, saldosCartera } from '#lib/server/saldo';
+import { ESTADOS_CUENTA, creditoSinAplicar, desgloseSaldo, saldosCartera } from '#lib/server/saldo';
 
 /** @param {Date} fecha */
 function diasTranscurridos(fecha) {
@@ -66,14 +67,17 @@ export async function load() {
 			include: { cliente: true, aplicaciones: true }
 		}),
 		prisma.pago.findMany({
-			select: { clienteId: true, monto: true, aplicaciones: { select: { monto: true } } }
+			include: {
+				cliente: { select: { id: true, nombre: true, empresa: true } },
+				aplicaciones: { select: { monto: true } }
+			}
 		})
 	]);
-	const saldos = saldosCartera(cotizaciones, pagos);
+	const saldos = saldosCartera(cotizaciones);
 
 	const cartera = cotizaciones
 		.map((cotizacion) => {
-			const ajuste = saldos.get(cotizacion.id) ?? { pagado: 0, saldoPendiente: 0 };
+			const ajuste = saldos.get(cotizacion.id) ?? desgloseSaldo(cotizacion);
 			const total = redondear(Number(cotizacion.total));
 			const { pagado, saldoPendiente } = ajuste;
 			const dias = diasTranscurridos(cotizacion.fecha);
@@ -85,6 +89,7 @@ export async function load() {
 				pagado,
 				saldoPendiente,
 				dias,
+				rango: rangoAntiguedad(dias),
 				cliente: {
 					id: cotizacion.cliente.id,
 					nombre: cotizacion.cliente.nombre,
@@ -96,10 +101,46 @@ export async function load() {
 		.sort((a, b) => b.dias - a.dias);
 
 	const carteraTotal = redondear(cartera.reduce((suma, cotizacion) => suma + cotizacion.saldoPendiente, 0));
+	const antiguedad = RANGOS_ANTIGUEDAD.map((rango) => {
+		const filas = cartera.filter((cotizacion) => cotizacion.rango === rango.clave);
+		return {
+			clave: rango.clave,
+			etiqueta: rango.etiqueta,
+			cantidad: filas.length,
+			saldo: redondear(filas.reduce((suma, cotizacion) => suma + cotizacion.saldoPendiente, 0))
+		};
+	});
+
+	/** @type {Map<string, { id: string, nombre: string, empresa: string | null, pagos: typeof pagos }>} */
+	const pagosPorCliente = new Map();
+	for (const pago of pagos) {
+		const actual = pagosPorCliente.get(pago.clienteId) ?? {
+			id: pago.cliente.id,
+			nombre: pago.cliente.nombre,
+			empresa: pago.cliente.empresa,
+			pagos: []
+		};
+		actual.pagos.push(pago);
+		pagosPorCliente.set(pago.clienteId, actual);
+	}
+
+	const creditos = [...pagosPorCliente.values()]
+		.map((cliente) => ({
+			id: cliente.id,
+			nombre: cliente.nombre,
+			empresa: cliente.empresa,
+			credito: creditoSinAplicar(cliente.pagos)
+		}))
+		.filter((cliente) => cliente.credito > 0)
+		.sort((a, b) => b.credito - a.credito || a.nombre.localeCompare(b.nombre, 'es'));
+	const creditoTotal = redondear(creditos.reduce((suma, cliente) => suma + cliente.credito, 0));
 
 	return {
 		cartera,
 		carteraTotal,
+		antiguedad,
+		creditos,
+		creditoTotal,
 		saldos: saldosPorCliente(cartera, carteraTotal)
 	};
 }
@@ -116,17 +157,7 @@ export const actions = {
 			return fail(400, { error: 'La cotización no está en cartera' });
 		}
 
-		const [facturas, pagosCliente] = await Promise.all([
-			prisma.cotizacion.findMany({
-				where: { clienteId: cotizacion.clienteId, estado: { in: ESTADOS_CUENTA } },
-				include: { aplicaciones: true }
-			}),
-			prisma.pago.findMany({
-				where: { clienteId: cotizacion.clienteId },
-				select: { clienteId: true, monto: true, aplicaciones: { select: { monto: true } } }
-			})
-		]);
-		const pendiente = saldosCartera(facturas, pagosCliente).get(cotizacion.id)?.saldoPendiente ?? 0;
+		const pendiente = desgloseSaldo(cotizacion).saldoPendiente;
 		if (pendiente <= 0) return fail(400, { error: 'Esta cotización no tiene saldo pendiente' });
 
 		const html = templateRecordatorioPago({

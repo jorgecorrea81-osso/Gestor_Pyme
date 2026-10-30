@@ -6,6 +6,7 @@ export const ESTADOS_CUENTA = ['FACTURADA'];
 
 /**
  * Saldo de una factura: total menos lo aplicado directamente a esa factura.
+ * El crédito suelto del cliente no baja este saldo hasta crear AplicacionPago.
  * @param {{ total?: unknown, aplicaciones?: { monto?: unknown }[] }} cotizacion
  */
 export function desgloseSaldo(cotizacion) {
@@ -36,82 +37,63 @@ export function creditoSinAplicar(pagos) {
 }
 
 /**
- * Reparte el crédito del cliente en sus facturas abiertas, de la más antigua a la más reciente.
- * @param {{ id: string, fecha?: Date | string | null, saldoPendiente: number }[]} facturas
- * @param {number} credito
+ * Reparte un monto de crédito sobre pagos con saldo disponible (más antiguos primero).
+ * @param {{ id: string, fecha?: Date | string | null, monto?: unknown, aplicaciones?: { monto?: unknown }[] }[]} pagos
+ * @param {number} montoAAplicar
+ * @returns {{ pagoId: string, monto: number }[]}
  */
-export function aplicarCreditoAFacturas(facturas, credito) {
-	const orden = [...facturas].sort((a, b) => {
+export function repartirCreditoEnPagos(pagos, montoAAplicar) {
+	const orden = [...pagos].sort((a, b) => {
 		const fechaA = new Date(a.fecha ?? 0).getTime();
 		const fechaB = new Date(b.fecha ?? 0).getTime();
 		return fechaA - fechaB || a.id.localeCompare(b.id);
 	});
-	let restante = redondear(Math.max(0, credito));
-	/** @type {Map<string, number>} */
-	const saldos = new Map();
-	for (const factura of orden) {
-		const usar = redondear(Math.min(restante, Math.max(0, factura.saldoPendiente)));
+	let restante = redondear(Math.max(0, montoAAplicar));
+	/** @type {{ pagoId: string, monto: number }[]} */
+	const partes = [];
+	for (const pago of orden) {
+		if (restante <= 0) break;
+		const aplicado = redondear(
+			(pago.aplicaciones ?? []).reduce((suma, aplicacion) => suma + Number(aplicacion.monto), 0)
+		);
+		const disponible = redondear(Math.max(0, redondear(Number(pago.monto)) - aplicado));
+		const usar = redondear(Math.min(restante, disponible));
+		if (usar <= 0) continue;
+		partes.push({ pagoId: pago.id, monto: usar });
 		restante = redondear(restante - usar);
-		saldos.set(factura.id, redondear(Math.max(0, factura.saldoPendiente - usar)));
 	}
-	return saldos;
+	return partes;
 }
 
 /**
- * Cartera por factura: total facturado menos lo aplicado a esa factura y el crédito suelto del mismo cliente.
- * @param {{ id: string, clienteId: string, estado?: string, fecha?: Date | string | null, total?: unknown, aplicaciones?: { monto?: unknown }[] }[]} facturas
- * @param {{ clienteId: string, monto?: unknown, aplicaciones?: { monto?: unknown }[] }[]} pagos
+ * Cartera por factura: solo AplicacionPago. El crédito suelto no se netea aquí.
+ * @param {{ id: string, estado?: string, total?: unknown, aplicaciones?: { monto?: unknown }[] }[]} facturas
  */
-export function saldosCartera(facturas, pagos) {
-	/** @type {Map<string, { id: string, fecha?: Date | string | null, saldoPendiente: number, total: number }[]>} */
-	const porCliente = new Map();
+export function saldosCartera(facturas) {
+	/** @type {Map<string, { saldoPendiente: number, pagado: number }>} */
+	const resultado = new Map();
 	for (const factura of facturas) {
 		if (factura.estado && !ESTADOS_CUENTA.includes(factura.estado)) continue;
 		const desglose = desgloseSaldo(factura);
-		const lista = porCliente.get(factura.clienteId) ?? [];
-		lista.push({
-			id: factura.id,
-			fecha: factura.fecha,
+		resultado.set(factura.id, {
 			saldoPendiente: desglose.saldoPendiente,
-			total: desglose.total
+			pagado: desglose.pagado
 		});
-		porCliente.set(factura.clienteId, lista);
-	}
-
-	/** @type {Map<string, { monto?: unknown, aplicaciones?: { monto?: unknown }[] }[]>} */
-	const pagosPorCliente = new Map();
-	for (const pago of pagos) {
-		const lista = pagosPorCliente.get(pago.clienteId) ?? [];
-		lista.push(pago);
-		pagosPorCliente.set(pago.clienteId, lista);
-	}
-
-	/** @type {Map<string, { saldoPendiente: number, pagado: number }>} */
-	const resultado = new Map();
-	for (const [clienteId, lista] of porCliente) {
-		const ajustados = aplicarCreditoAFacturas(lista, creditoSinAplicar(pagosPorCliente.get(clienteId) ?? []));
-		for (const factura of lista) {
-			const saldoPendiente = ajustados.get(factura.id) ?? factura.saldoPendiente;
-			resultado.set(factura.id, {
-				saldoPendiente,
-				pagado: redondear(factura.total - saldoPendiente)
-			});
-		}
 	}
 	return resultado;
 }
 
 /**
- * Saldo pendiente del cliente: facturas menos pagos aplicados a cada una y al cliente.
- * @param {{ id: string, clienteId?: string, estado?: string, fecha?: Date | string | null, total?: unknown, aplicaciones?: { monto?: unknown }[] }[]} cotizaciones
- * @param {{ clienteId?: string, monto?: unknown, aplicaciones?: { monto?: unknown }[] }[]} [pagos]
+ * Saldo pendiente del cliente: facturas FACTURADA menos aplicaciones.
+ * @param {{ estado?: string, total?: unknown, aplicaciones?: { monto?: unknown }[] }[]} cotizaciones
  */
-export function saldoPendienteCliente(cotizaciones, pagos = []) {
-	const clienteId = cotizaciones.find((cotizacion) => cotizacion.clienteId)?.clienteId ?? pagos[0]?.clienteId ?? '';
-	const facturas = cotizaciones.map((cotizacion) => ({ ...cotizacion, clienteId: cotizacion.clienteId ?? clienteId }));
-	const conCliente = pagos.map((pago) => ({ ...pago, clienteId: pago.clienteId ?? clienteId }));
+export function saldoPendienteCliente(cotizaciones) {
 	return redondear(
-		[...saldosCartera(facturas, conCliente).values()].reduce((suma, item) => suma + item.saldoPendiente, 0)
+		cotizaciones.reduce((suma, cotizacion) => {
+			if (!ESTADOS_CUENTA.includes(cotizacion.estado ?? '')) return suma;
+			const { saldoPendiente } = desgloseSaldo(cotizacion);
+			return saldoPendiente > 0 ? suma + saldoPendiente : suma;
+		}, 0)
 	);
 }
 
@@ -123,6 +105,11 @@ export function textoSaldoMxn(saldo) {
 /** @param {number} saldo */
 export function avisoSaldoPendiente(saldo) {
 	return `Tiene saldo pendiente de ${textoSaldoMxn(saldo)}`;
+}
+
+/** @param {number} credito */
+export function avisoSaldoAFavor(credito) {
+	return `Tiene un saldo a favor de ${textoSaldoMxn(credito)}. No reduce la cartera hasta que se aplique a una factura.`;
 }
 
 /** @param {number} saldo */
