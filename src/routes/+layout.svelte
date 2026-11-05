@@ -9,6 +9,7 @@
 	import Users from '@lucide/svelte/icons/users';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Wallet from '@lucide/svelte/icons/wallet';
+	import FileBarChart from '@lucide/svelte/icons/file-bar-chart';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Menu from '@lucide/svelte/icons/menu';
 	import X from '@lucide/svelte/icons/x';
@@ -19,7 +20,8 @@
 		{ href: '/dashboard', label: 'Dashboard', icono: LayoutDashboard },
 		{ href: '/clientes', label: 'Clientes', icono: Users },
 		{ href: '/cotizaciones', label: 'Cotizaciones', icono: FileText },
-		{ href: '/cobranza', label: 'Cobranza', icono: Wallet }
+		{ href: '/cobranza', label: 'Cobranza', icono: Wallet },
+		{ href: '/reportes', label: 'Reportes', icono: FileBarChart }
 	];
 
 	let menuAbierto = $state(false);
